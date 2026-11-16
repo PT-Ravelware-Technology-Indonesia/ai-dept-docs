@@ -5,42 +5,40 @@ title: INS Image Compression
 |        |   |
 |--------|------|
 | **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/image-compression-ins">https://github.com/PT-Ravelware-Technology-Indonesia/image-compression-ins</Link> |
-|**Repo License Manager**|<Link to="https://github.com/PT-Ravelware-Technology-Indonesia/compression-license-manager">https://github.com/PT-Ravelware-Technology-Indonesia/compression-license-manager</Link>|
+| **Repo License Manager** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/compression-license-manager">https://github.com/PT-Ravelware-Technology-Indonesia/compression-license-manager</Link> |
 | **Author (Backend)** | Mochamad Arya El Rumy |
 | **Frontend** | Abdan Syaqura Muqaffi |
 | **Project Manager** | Erina Subekti |
 
-## Project Overview
+## Ringkasan
 
-Image Compression INS merupakan aplikasi web fullstack untuk mengotomasi proses kompresi gambar .jpg menggunakan ffmpeg dan dibuat menggunakan [FastAPI](https://fastapi.tiangolo.com/) backend and static frontend. dengan *core features* berikut:
+INS Image Compression adalah aplikasi web untuk mengompres gambar JPG secara massal di server INS. Aplikasi memindai direktori, mencatat file JPG ke database, lalu mengompres file tersebut dengan FFmpeg sesuai jadwal.
 
-- Directory scanning untuk file .jpg
-- Image compression menggunakan FFmpeg
-- User authentication and management
-- Dashboard dengan metrics
-- Job Tracking
-- File backup and scheduling
+Backend menggunakan [FastAPI](https://fastapi.tiangolo.com/), frontend statis disajikan langsung oleh backend, dan data disimpan di SQLite. Kemampuan utamanya:
 
-Tech stack utama: [SQLModel](https://sqlmodel.tiangolo.com/) untuk ORM, [Alembic](https://alembic.sqlalchemy.org/) untuk migrasi database, dan [uv](https://docs.astral.sh/uv/) untuk dependency management.
-
----
+- pemindaian direktori JPG secara rekursif
+- kompresi massal dengan FFmpeg
+- penjadwalan scan dan kompresi, baik sekali jalan maupun berulang
+- progres real-time melalui WebSocket
+- dashboard metrik dan ekspor PDF
+- autentikasi dan manajemen pengguna
+- backup opsional untuk file asli
+- validasi lisensi dan pengiriman metrik pemakaian
 
 ## Konteks Bisnis
 
-INS Image Compression dibuat untuk menjawab kebutuhan operasional INS yang punya storage besar berisi file .jpg — ukurannya sampai **terabyte** dengan struktur folder yang nested dan kompleks. Tujuan utamanya:
+INS menyimpan banyak file JPG hingga terabyte dengan struktur folder bertingkat. Scan dan kompresi seluruh isi storage tidak mungkin selesai dalam satu sesi. Karena itu aplikasi dirancang untuk bekerja bertahap dan terjadwal, dengan tiga tujuan:
 
-- **Menghemat storage** — kompresi gambar tanpa mengurangi kualitas signifikan
-- **Otomatisasi** — proses scanning dan kompresi berjalan recurring tanpa manual intervensi
-- **Auditability** — tiap file yang dikompres tercatat, termasuk backup original-nya
+- menghemat storage melalui penurunan kualitas yang terkendali
+- menjalankan scan dan kompresi otomatis tanpa intervensi manual
+- mencatat setiap file yang diproses agar hasilnya dapat diaudit
 
 ### License Manager
 
-License Manager adalah sistem terpisah yang dipake untuk:
+License Manager adalah layanan terpisah yang menjalankan dua fungsi:
 
-1. **Memantau hasil kompresi** — Bisdev **charge per GB** setelah batas tertentu, jadi semua metrik kompresi dicatat dan dilaporkan lewat License Manager
-2. **Melindungi distribusi** — mencegah aplikasi dipake tanpa izin di server yang tidak terdaftar
-
----
+1. Perizinan distribusi. Aplikasi meminta aktivasi lisensi ke License Manager dan menolak aksi terlindungi jika lisensi tidak valid atau kedaluwarsa.
+2. Pemantauan pemakaian. Metrik kompresi diunggah ke License Manager setiap volume pemakaian mencapai ambang tertentu (default 1 GB), sehingga penggunaan per instalasi dapat dipantau.
 
 ## Arsitektur
 
@@ -48,102 +46,101 @@ License Manager adalah sistem terpisah yang dipake untuk:
     config={{look: "handDrawn"}}
     chart={
         `flowchart TD
-    A[Windows Server INS] --> B[Image Compression App<br/>FastAPI + SQLite]
-    B --> C[SQLite Database]
+    A[Windows Server INS] --> B[Image Compression App<br/>FastAPI + frontend statis]
+    B --> C[(SQLite)]
     B --> D[FFmpeg]
     B --> E[File System]
-
-    A --> F[License Manager]
+    B --> F[License Manager]
     F --> G[(License DB)]
 
-    subgraph Scheduling
-        H[Schedule Scan] --> B
-        I[Schedule Kompresi] --> B
+    subgraph Penjadwalan
+        H[Jadwal scan] --> B
+        I[Jadwal kompresi] --> B
     end
 
-    B --> J[Backup Original<br/>di lokasi asli]`
+    E --> J[Backup opsional<br/>direktori terpisah]`
     }
 />
 
-Aplikasi berjalan sebagai **Windows Service** (pake NSSM) karena server INS berbasis Windows dan kompresi perlu berjalan di background terus-menerus.
+Aplikasi berjalan sebagai Windows Service menggunakan NSSM karena server INS berbasis Windows dan proses kompresi harus berjalan di background terus-menerus.
 
-### Kenapa SQLite?
+### Penyimpanan: SQLite
 
-Kita pake SQLite daripada PostgreSQL/MySQL karena:
+SQLite dipilih dengan pertimbangan berikut:
 
-- **Mudah distribute** — tinggal copy file database, nggak perlu setup database server terpisah
-- **Hemat storage** — nggak perlu resource tambahan buat database server
-- **Single-user** — aplikasi cuma dipake oleh satu instansi di satu server, nggak perlu concurrency tinggi
+- mudah didistribusikan, cukup membawa satu file database tanpa server database terpisah
+- hemat sumber daya karena tidak perlu menjalankan layanan database tambahan
+- cocok untuk satu instansi pada satu server dengan tingkat konkurensi rendah
 
-### Engine Kompresi: FFmpeg
+### Mesin Kompresi: FFmpeg
 
-FFmpeg adalah engine utama buat kompresi gambar. Kita pake FFmpeg karena:
+FFmpeg menjadi mesin utama kompresi karena stabil, mendukung JPEG secara luas, dan kualitas keluarannya dapat diatur per file.
 
-- Mature dan stable
-- Preset kompresi yang bisa di-tuning
-- Support batch processing
-
----
+FFmpeg harus tersedia di folder tools aplikasi atau di PATH. Aplikasi memeriksa dependensi ini saat start.
 
 ## Alur Proses
 
-### 1. Schedule Scan
+### 1. Pemindaian Direktori
 
-File di server INS jumlahnya **sangat banyak dan besar** (sampai TB, struktur folder nested). Kita nggak bisa scan semua dalam satu waktu. Makanya scan harus **terjadwal dan recurring**.
+File di server INS sangat banyak dan besar. Karena itu pemindaian dijalankan bertahap dan dapat dijadwalkan.
 
 <Mermaid
     config={{look: "handDrawn"}}
     chart={
-        `
-        flowchart LR
-    A[Schedule Scan] --> B[Scan Directory]
-    B --> C[List file .jpg ke Database]
-    C --> D[Update status: scanned]
-        `
+        `flowchart LR
+    A[Jadwal scan] --> B[Pindai direktori]
+    B --> C[Simpan file JPG ke database]
+    C --> D[Status: uncompressed]`
     }
 />
 
-- Scan bisa **sekali jalan** atau **recurring** (tiap jam/hari/minggu)
-- Scan **nggak mindahin file** — file tetap di lokasi aslinya
-- Hasil scan: daftar file .jpg tersimpan di database dengan metadata (path, ukuran, status)
+- Pemindaian bersifat rekursif dan hanya mengambil file `.jpg`.
+- File yang lebih kecil dari 2 MB dilewati. Ambang ini dapat diubah melalui `MIN_FILE_SIZE_BYTES`.
+- Hasil pemindaian disimpan sebagai metadata: path, ukuran, waktu temuan, dan status.
+- Pemindaian tidak memindahkan atau mengubah file.
+- Pemindaian dapat dijalankan sekali atau berulang pada hari dan jam tertentu. Pemindaian otomatis juga dapat diaktifkan per direktori.
+- Batas durasi pemindaian bersifat opsional, maksimal 1 jam per permintaan.
 
 ### 2. Kompresi
 
-Kompresi jalan berdasarkan hasil scan — file yang udah di-scan tapi belum dikompres bakal diproses.
+Kompresi mengambil file yang sudah dipindai dan belum dikompres.
 
 <Mermaid
     config={{look: "handDrawn"}}
     chart={
-        `
-        flowchart LR
-    A[Schedule Kompresi] --> B[Ambil file dari DB<br/>yang belum dikompres]
-    B --> C[Kompres pake FFmpeg]
-    C --> D[Simpan hasil di lokasi sama]
-    C --> E[Copy original ke backup]
-    D --> F[Update status: compressed]
-        `
+        `flowchart LR
+    A[Jadwal kompresi] --> B[Ambil file belum dikompres]
+    B --> C[Kompres dengan FFmpeg]
+    C --> D[Ganti file di path asli]
+    C --> E[Pindahkan file asli<br/>ke backup opsional]
+    D --> F[Status: compressed]`
     }
 />
 
-- Kompresi **folder/directory agnostic** — nggak peduli struktur folder, yang penting file .jpg yang belum dikompres
-- Kompresi juga **bisa di-schedule** (sekali atau recurring)
-- **File hasil kompresi tetap di lokasi aslinya** — kita nggak boleh mindahin file
-- **Original file di-copy sebagai backup** — backup bisa dihapus manual oleh user kalo udah nggak diperlukan
+- Kompresi tidak bergantung pada struktur folder. Semua file JPG yang belum dikompres dan memenuhi filter ukuran diproses.
+- Hasil kompresi menggantikan file pada path asli.
+- Kualitas awal bawaan adalah 10 pada rentang 1 sampai 15. Jika hasil belum lebih kecil, aplikasi mencoba kualitas berikutnya dengan kenaikan 2 hingga 15. Jika tetap tidak ada hasil yang lebih kecil, file asli dipertahankan.
+- Direktori backup bersifat opsional. Jika diisi, file asli dipindahkan ke direktori tersebut sebelum diganti. Jika kosong, aplikasi hanya membuat backup sementara selama proses berlangsung.
+- Kompresi dapat dijadwalkan sekali atau berulang, dengan batas durasi opsional hingga 8 jam.
 
-### Kenapa Scheduling?
+### 3. Pemantauan
 
-Karena **file sangat banyak dan besar**, scanning dan kompresi akan memakan waktu sangat lama (bisa berhari-hari). Makanya perlu scheduling biar:
+Selama scan dan kompresi berjalan, aplikasi mengirim pembaruan melalui WebSocket `/ws/updates`. Koneksi ini memerlukan autentikasi dan mengirim progres serta metrik dashboard.
 
-- Proses jalan di **waktu-waktu tertentu** (misal malam hari)
-- Bisa **berjalan autonomous** tanpa perlu manual trigger
-- Bisa **recurring** — scan dan kompresi berjalan kontinu sampai semua file terproses
+Dashboard menampilkan total ukuran asli, ukuran hasil, penghematan, rata-rata rasio kompresi, tingkat keberhasilan, dan rincian per direktori. Laporan dashboard dapat diunduh sebagai PDF.
 
----
+Status job yang digunakan: `pending`, `processing`, `completed`, `failed`, `cancelled`, dan `partial`. Status file: `uncompressed`, `compressed`, dan `missing`.
 
 ## Deployment
 
-Aplikasi berjalan di **Windows Server INS** sebagai **Windows Service** menggunakan NSSM. Ini memastikan:
+Aplikasi dipasang di Windows Server INS sebagai Windows Service melalui NSSM. Dengan cara ini aplikasi otomatis berjalan saat server menyala, berjalan di background tanpa perlu login pengguna, dan dapat di-restart saat terjadi gangguan.
 
-- Aplikasi **auto-start** pas server nyala
-- Jalan di **background** tanpa perlu user login
-- **Restart otomatis** kalo crash
+Installer dibuat dengan Inno Setup. Saat instalasi, pengguna memilih port aplikasi (default 8000), lalu installer menuliskannya sebagai `APP_PORT` di `.env`. Frontend statis disajikan dari folder `public/`, sedangkan dokumentasi API tersedia di `/scalar`.
+
+Saat memperbarui versi, installer baru perlu dipasang. File database sebaiknya disimpan lebih dulu agar data lama tidak hilang.
+
+## Catatan Teknis
+
+- Stack: FastAPI, SQLModel, Alembic, SQLite, uv, APScheduler, dan loguru.
+- Konfigurasi aplikasi dibaca dari `.env`, termasuk port, ambang ukuran file, dan alamat License Manager.
+- Lisensi disimpan secara lokal pada file `license_key.json` setelah aktivasi berhasil.
