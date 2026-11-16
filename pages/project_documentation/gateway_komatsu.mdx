@@ -1,0 +1,302 @@
+---
+title: Gateway Komatsu
+---
+
+|        |      |
+|--------|------|
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/gateway-komatsu">https://github.com/PT-Ravelware-Technology-Indonesia/gateway-komatsu</Link> |
+| **Platform** | Node.js 16, Windows x64 |
+| **Basis data** | MySQL 8 (utama dan arsip) |
+| **Broker MQTT** | Mosquitto lokal dan broker server pusat |
+
+## Gambaran project
+
+Gateway Komatsu adalah perangkat lunak yang berjalan di lantai produksi Komatsu, pada proyek Dantotsu Line. Tugasnya menghubungkan reader RFID, alarm, dan power meter di lapangan dengan server pusat.
+
+Gateway mencatat sesi kerja di setiap post. Sesi dimulai saat kartu material dan kartu operator sama-sama masuk. Gateway lalu menghitung durasi material dan durasi operator, mengirim laporan ke server pusat, dan menyalakan alarm bila ada kartu tidak terdaftar atau durasi melewati target.
+
+Fungsi utama:
+
+- Menerima data perangkat lewat MQTT lokal.
+- Memvalidasi kartu RFID material dan operator.
+- Mencatat sesi kerja per post, termasuk durasi dan konsumsi energi.
+- Mengirim laporan `IN`, `OUT`, realtime, dan problem ke server pusat.
+- Mengatur alarm per post dan mencatat riwayat alarm.
+- Menyinkronkan daftar kartu, jam kerja, lembur, dan jadwal puasa dari server pusat.
+- Menulis timeline status ke InfluxDB untuk grafana.
+- Memindahkan data lama ke database arsip.
+
+## Teknologi
+
+| Teknologi | Peran |
+|---|---|
+| Node.js 16 | Runtime aplikasi |
+| Express | Endpoint HTTP untuk kesehatan, alarm manual, dan ACK |
+| MQTT (`mqtt`, `mqtt-pattern`) | Komunikasi dengan perangkat lokal dan server pusat |
+| Sequelize dan MySQL | Model data operasional dan arsip |
+| InfluxDB | Data timeline status post, reader, dan power meter |
+| Winston | Log harian dengan rotasi 60 hari |
+| Axios | Antrean laporan HTTP ke server pusat |
+| `moment` dan `moment-range` | Perhitungan jadwal dan durasi |
+| `pkg` | Build menjadi executable Windows |
+
+## Arsitektur
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `flowchart LR
+    subgraph Lapangan
+      HF["Reader RFID"]
+      PM["Power meter"]
+      AL["Alarm"]
+    end
+
+    subgraph Gateway
+      MQ["MQTT lokal<br/>localhost:1883"]
+      APP["Aplikasi gateway"]
+      DB[("MySQL utama")]
+      AR[("MySQL arsip")]
+      IN[("InfluxDB")]
+    end
+
+    subgraph Pusat
+      CMQ["Broker MQTT pusat"]
+      API["Server pusat<br/>HTTP"]
+    end
+
+    HF -->|"DATA/#"| MQ
+    PM -->|"DATA/#"| MQ
+    AL -->|"DATA/#"| MQ
+    MQ --> APP
+    APP -->|"CMD/AL/..."| MQ
+    APP --> DB
+    APP --> AR
+    APP --> IN
+    APP <-->|"SYNC/#, STATUS, DATA"| CMQ
+    APP -->|"antrean HTTP"| API`
+    }
+/>
+
+Gateway membuka dua koneksi MQTT:
+
+| Koneksi | Alamat | Langganan | Kiriman |
+|---|---|---|---|
+| Lokal | `localhost:1883` | `DATA/#` | `CMD/AL/<line>/<controller>/SET/<port>` |
+| Pusat | `CENTRAL_SERVER_IP:1883` | `SYNC/#` | `STATUS/GW/<GATEWAY_CODE>` dan `DATA/GW/<GATEWAY_CODE>` |
+
+Koneksi ke broker pusat memakai `GATEWAY_CODE` sebagai client ID. Status online dikirim dengan `retain`, sedangkan status offline dikirim otomatis oleh broker lewat last will. Bila koneksi terputus, server pusat melihat gateway sebagai `Offline`.
+
+## Alur data
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `sequenceDiagram
+    participant D as Perangkat
+    participant G as Gateway
+    participant C as Server pusat
+    participant DB as MySQL
+
+    C->>G: SYNC/RFID dan SYNC/TIME
+    G->>DB: simpan kartu dan jadwal
+    D->>G: DATA/HF kirim UID dan status IN/OUT
+    G->>DB: validasi kartu lalu check-in
+    D->>G: DATA/HF operator masuk
+    G->>DB: mulai sesi post dan proses
+    G->>C: laporan IN lewat antrean HTTP
+    loop selama sesi
+      G->>DB: hitung durasi dan energi
+      G->>C: laporan realtime tiap 3 menit
+    end
+    D->>G: kartu keluar
+    G->>DB: tutup sesi dan simpan riwayat
+    G->>C: laporan OUT lewat antrean HTTP`
+    }
+/>
+
+### 1. Data perangkat masuk
+
+Reader mengirim ke topik `DATA/HF/<line>/<post>/<id>`. Isinya UID kartu dan operasi `IN` atau `OUT`. Power meter mengirim ke `DATA/PM/<line>/<id>/<post>/<machine>` dengan status, tegangan, arus, kW, dan kWh. Pesan alarm (`DATA/AL/...`) hanya dicatat di log dan belum diproses.
+
+Gateway membentuk kode perangkat dari potongan topik, misalnya `LINE_POST_ID` untuk reader dan `LINE_ID_POST_MACHINE` untuk power meter. Kode itu harus sudah ada di database. Kalau belum ada, data dibuang.
+
+### 2. Validasi kartu
+
+Saat kartu masuk, gateway mencocokkan UID dan tipe kartu dengan tabel `uid`. Tabel ini berasal dari `SYNC/RFID`. Kartu yang cocok ditandai valid; kartu asing tetap tercatat tetapi memicu alarm material atau operator tidak terdaftar.
+
+Kartu yang sudah aktif akan diperpanjang masa berlakunya setiap kali kartu yang sama masuk lagi. Kartu berbeda yang masuk di reader yang sama akan menutup kartu sebelumnya. Kartu yang tidak aktif lagi dalam `DEFAULT_EXPIRED_TIMES` otomatis di-check-out dan dicatat ke `reader_history`.
+
+### 3. Sesi post
+
+Post dianggap aktif saat kartu material dan minimal satu kartu operator valid. Gateway lalu:
+
+1. Mencari proses yang masih berjalan untuk material dan post yang sama dalam 24 jam terakhir.
+2. Memakai proses itu lagi, atau membuat proses baru.
+3. Menyimpan waktu mulai dan nilai awal energi.
+4. Mengirim laporan `IN` ke server pusat.
+
+Selama sesi berjalan, gateway memperbarui durasi dan energi setiap 5 detik. Laporan realtime dikirim setiap 3 menit. Sesi berhenti saat salah satu kartu keluar atau jam kerja berakhir. Saat berhenti, gateway menyimpan riwayat post dan mengirim laporan `OUT`.
+
+Durasi material dihitung dari rentang sesi. Durasi operator dihitung dari irisan waktu kartu operator aktif dengan rentang sesi, termasuk data dari `reader` dan `reader_history`.
+
+### 4. Target durasi dan alarm
+
+Saat laporan `IN` dikirim, server pusat membalas dengan `timeTarget` dalam detik. Gateway menyimpan balasan itu sebagai target durasi proses. Bila durasi proses melewati target, gateway mengirim laporan problem dan menyalakan alarm.
+
+Alarm dicek setiap 5 detik untuk setiap kode alarm:
+
+- Tidak menyala saat jam istirahat.
+- Menyala bila ada post dengan kartu tidak terdaftar atau durasi melewati target.
+- Prioritas tertinggi adalah alarm durasi yang berulang.
+- Setiap alarm yang menyala dicatat ke `alarm_history`.
+
+Perintah alarm dikirim ke topik `CMD/AL/<line>/<controller>/SET/<port>` dengan payload `2` untuk menyala, `1` untuk menyala ulang, dan `0` untuk mati. Pesan dikirim dengan `retain`.
+
+### 5. Energi
+
+Power meter mengirim data volt, arus, kW, dan kWh. Gateway menghitung rata-rata volt dan arus dari sampel yang tidak nol, lalu menyimpan nilai terakhir per mesin. Data dianggap masih berlaku selama 5 menit sejak pembaruan terakhir.
+
+Saat sesi mulai, gateway menyimpan kWh awal untuk semua mesin yang terhubung ke post. Konsumsi energi adalah selisih kWh saat ini dengan kWh awal. Nilai ini ikut dikirim di laporan `IN`, `OUT`, dan realtime.
+
+### 6. Sinkronisasi dari server pusat
+
+| Topik | Isi | Perilaku gateway |
+|---|---|---|
+| `SYNC/RFID` | Daftar kartu dengan `EPC` dan `TYPE` | Mengganti seluruh tabel `uid` dalam satu transaksi. Baris tanpa `EPC` atau `TYPE` dilewati. |
+| `SYNC/TIME` | `workTime`, `overTime`, dan `fasting` | Mengganti tabel `work_time` dan `over_time`. Data `fasting` disimpan di memori. |
+
+Sinkronisasi jadwal memakai aturan berikut:
+
+- Tipe jam kerja `1` untuk hari biasa dan `2` untuk Jumat.
+- Tipe `3` dan `4` dipakai hanya saat puasa aktif, yaitu tipe `1` dan `2` versi puasa.
+- `fasting: []` berarti puasa tidak aktif.
+- Bila `fasting` berisi rentang tanggal, gateway memakai tipe `3` atau `4` hanya jika hari ini berada di dalam rentang tersebut. Di luar rentang, gateway kembali ke `1` atau `2`.
+- Rentang tanggal terbalik dianggap tidak aktif.
+- Baris `work_time` dengan `BREAK_FLAG` bernilai `YES` tidak disimpan. Celah antar baris `NO` itulah yang dibaca sebagai waktu istirahat.
+- Lembur di luar jadwal juga dihitung sebagai waktu kerja.
+
+### 7. Laporan ke server pusat
+
+Semua laporan masuk ke antrean di tabel `message_queue`. Gateway mengirim antrean setiap detik dan menghapus pesan setelah server membalas HTTP 200. Bila gagal, pesan dicoba lagi pada putaran berikutnya.
+
+| Path | Isi |
+|---|---|
+| `/MAT` tipe `IN` | Post, material, daftar operator, waktu, energi |
+| `/MAT` tipe `OUT` | Sama seperti `IN`, ditambah total durasi dan durasi per operator |
+| `/MAT` tipe `REALTIME` | Durasi berjalan selama sesi |
+| `/PROBLEM` | Post, material, dan waktu saat durasi melewati target |
+| `/MAN` | Operator yang masuk terlambat |
+| `/PM` | Data volt, arus, kW, dan kWh semua mesin aktif |
+
+Balasan laporan `IN` disimpan di `message_response` dan dibaca oleh layanan proses untuk mengisi target durasi.
+
+### 8. Timeline dan monitoring
+
+Setiap 60 detik gateway menulis status ke InfluxDB:
+
+- `post`: kode material yang sedang aktif, `EMPTY`, `BREAK`, atau ditambah `(ALARM)`.
+- `reader`: UID yang sedang aktif, `EMPTY`, `BREAK`, atau ditambah `(UNREGISTERED)`.
+- `pm`: volt, arus, kW, dan kWh per mesin setiap kali data power meter masuk.
+
+InfluxDB dipakai di `http://localhost:8086` dengan organisasi `ravelware` dan bucket `gateway`. Grafana sudah disiapkan di Docker Compose untuk membaca data ini.
+
+Setiap 60 detik gateway juga mengirim info perangkat ke `DATA/GW/<GATEWAY_CODE>`: uptime, total memori, memori bebas, alamat IP, dan waktu.
+
+### 9. Arsip
+
+Setiap 10 menit gateway memindahkan data yang lebih lama dari `EXPIRED_DAYS` (default 7 hari) dari database utama ke database arsip. Data yang dipindahkan:
+
+- `reader_history`
+- `message_response`
+- `process_history` beserta `post_history`
+- `over_time`
+- `alarm_history`
+
+## Kontrak MQTT
+
+### Data perangkat
+
+| Topik | Arah | Payload |
+|---|---|---|
+| `DATA/HF/<line>/<post>/<id>` | Masuk | `{"uid": "...", "operation": "IN"}` |
+| `DATA/PM/<line>/<id>/<post>/<machine>` | Masuk | `{"status": "OK", "data": {"v": [...], "i": [...], "kW": 0, "kWh": 0}}` |
+| `DATA/AL/...` | Masuk | Dicatat di log, belum diproses |
+| `CMD/AL/<line>/<controller>/SET/<port>` | Keluar | `0`, `1`, atau `2` dengan `retain` |
+
+### Server pusat
+
+| Topik | Arah | Payload |
+|---|---|---|
+| `SYNC/RFID` | Masuk | Array `{EPC, TYPE}` |
+| `SYNC/TIME` | Masuk | `{workTime, overTime, fasting}` |
+| `STATUS/GW/<GATEWAY_CODE>` | Keluar | `Online` atau `Offline` dengan `retain` |
+| `DATA/GW/<GATEWAY_CODE>` | Keluar | Info perangkat dengan `retain` |
+
+Contoh payload `SYNC/TIME` dan `SYNC/RFID` untuk pengujian ada di `mqtt-payload-examples.md` pada repo.
+
+## Endpoint HTTP
+
+Port diatur lewat `GATEWAY_SERVER_PORT`.
+
+| Metode dan path | Fungsi |
+|---|---|
+| `GET /` | Cek sederhana, membalas `Ok` |
+| `GET /health` | Cek koneksi kedua database, membalas `DB OK` atau `DB Error` |
+| `GET /api/alarm/:post/:status` | Menyalakan atau mematikan alarm manual untuk satu post |
+| `POST /api/ack/:post/:uid` | Menandai alarm durasi sudah di-ACK |
+| `POST /ACK/:post/:uid` | Sama, disediakan untuk perangkat yang memakai path huruf besar |
+
+## Skema perangkat
+
+Gateway membaca dua file JSON dari direktori kerja:
+
+- `postSchema.json`: daftar post, reader material, reader operator, kode mesin, dan kode alarm.
+- `alarmSchema.json`: pemetaan kode alarm ke line, controller, dan port.
+
+Dari dua file ini gateway membuat data awal untuk `reader`, `alarm`, dan `machine` saat aplikasi mulai. Setelah sinkronisasi awal, perubahan skema memerlukan restart aplikasi. File harus berada di folder yang sama dengan aplikasi atau executable.
+
+## Konfigurasi
+
+| Variabel | Fungsi |
+|---|---|
+| `CENTRAL_SERVER_IP` | Alamat broker MQTT dan server HTTP pusat |
+| `CENTRAL_SERVER_PORT` | Port HTTP server pusat |
+| `GATEWAY_CODE` | Kode gateway, dipakai sebagai client ID dan topik status |
+| `GATEWAY_SERVER_PORT` | Port endpoint HTTP gateway |
+| `EXPIRED_DAYS` | Umur data sebelum dipindahkan ke arsip |
+| `DEFAULT_EXPIRED_TIMES` | Masa aktif kartu setelah masuk, dalam milidetik |
+| `SCHEDULED_EXPIRED_TIMES` | Jeda check-out setelah kartu mengirim `OUT`, dalam milidetik |
+| `INFLUX_DB_TOKEN` | Token InfluxDB |
+| `INFLUX_DB_ORG` | Organisasi InfluxDB |
+| `INFLUX_DB_BUCKET` | Bucket InfluxDB |
+| `PROXY_TARGET_HOST` | Tujuan laporan alarm manual |
+
+Beberapa nilai tidak dibaca dari `.env`:
+
+- Koneksi MySQL ditulis langsung di `src/config/dbmysql.config.js` dan `src/config/dbmysql.archive.config.js`. Default-nya `localhost`, user `root`, password kosong.
+- Alamat InfluxDB ditulis langsung di `src/service/timeline_service/index.js`.
+- `POST_SCHEMA_PATH`, `ALARM_SCHEMA_PATH`, `SYNC_SERVER_URL`, dan `CRITICAL_EMAIL_CONTACT` ada di `example.env` tetapi belum dipakai oleh kode saat ini.
+
+## Jadwal proses internal
+
+| Proses | Waktu |
+|---|---|
+| Sinkronisasi skema reader, alarm, dan mesin | 2 detik setelah mulai, sekali |
+| Cek kartu dan post | Setiap 1 detik, mulai 60 detik setelah boot |
+| Kirim antrean pesan | Setiap 1 detik |
+| Cek target durasi proses | Setiap 15 detik |
+| Cek alarm | Setiap 5 detik |
+| Tulis timeline ke InfluxDB | Setiap 60 detik |
+| Kirim info perangkat | Setiap 60 detik |
+| Pindahkan data ke arsip | Setiap 10 menit |
+| Kirim data power meter | Setiap 5 menit |
+| Pemeriksaan memori dan pembersihan manual | Setiap 60 detik bila pemakaian heap di atas 256 MB |
+
+## Catatan teknis
+
+- Kode di `src/archive/` adalah versi lama dan tidak dipakai lagi. Versi aktif ada di `src/service/`.
+- Beberapa controller lama (`dataInController`, `deviceControllerMqtt`, `deviceControllerV2`, `syncControllerMqtt`) tidak dipakai. Data perangkat hanya masuk lewat MQTT.
+- Perhitungan durasi memakai seluruh rentang sesi. Fungsi pemotongan berdasarkan jam kerja di `post_service/duration/effective.js` sudah ada, tetapi belum diaktifkan di `count.js`.
+- Belum ada test otomatis. `npm test` masih mengembalikan pesan error. Satu-satunya pemeriksaan mandiri ada di `src/service/sync_service/schedule.js` dan bisa dijalankan dengan `node src/service/sync_service/schedule.js`.
+- Log ditulis ke `logs/gateway-<GATEWAY_CODE>.log` dan file harian yang disimpan 60 hari.

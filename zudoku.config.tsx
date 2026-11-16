@@ -407,6 +407,12 @@ const config: ZudokuConfig = {
       },
       {
         "type": "doc",
+        "file": "project_documentation/gateway_komatsu",
+        "label": "Gateway Komatsu",
+        "icon": "factory"
+      },
+      {
+        "type": "doc",
         "file": "project_documentation/edge_ppe_monitoring",
         "label": "Edge PPE Monitoring",
         "icon": "hard-hat"
