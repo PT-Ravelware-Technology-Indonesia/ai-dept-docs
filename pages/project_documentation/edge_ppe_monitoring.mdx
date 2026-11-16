@@ -8,190 +8,237 @@ import { Mermaid } from "zudoku/mermaid";
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/edge-ppe-monitoring">https://github.com/PT-Ravelware-Technology-Indonesia/edge-ppe-monitoring</Link> |
 | **Author**    | Mochamad Arya El Rumy                                                                                                                           |
-| **Kategori**  | Edge AI Computer Vision & PPE Safety Monitoring                                                                                                 |
+| **Kategori**  | Edge AI computer vision dan pemantauan K3                                                                                                       |
 
-## Project Overview
+## Ringkasan
 
-**Edge PPE Monitoring** (`edge-ppe-monitoring`) merupakan sistem pengawasan kepatuhan Alat Pelindung Diri (APD / *Personal Protective Equipment*) berbasis computer vision yang dideploy secara *on-premises* pada perangkat edge (mini PC). Sistem ini mendukung integrasi hingga 4 IP Camera melalui RTSP stream, live streaming berlatensi rendah via WebRTC dan HLS, inferensi AI terjadwal dengan model YOLO, notifikasi real-time via WebSocket, dan pencatatan log deteksi visual dengan frame beranotasi.
+Edge PPE Monitoring adalah sistem pengawasan kepatuhan Alat Pelindung Diri (APD) berbasis computer vision. Sistem berjalan di perangkat edge (mini PC) di jaringan lokal dan memantau kamera IP melalui RTSP. Selain kamera RTSP, pengguna dapat mengunggah file video yang diputar berulang sebagai sumber gambar.
 
-Seluruh sistem dirancang *self-contained* menggunakan Docker Compose tanpa ketergantungan cloud, menjaga seluruh data video dan analitik tetap berada di dalam jaringan lokal (LAN).
+Sistem menjalankan inferensi YOLO secara terjadwal, menyimpan gambar hasil deteksi, dan mengirim notifikasi saat ditemukan objek. Seluruh proses berjalan lokal dengan Docker Compose tanpa layanan cloud.
 
----
+Kemampuan utamanya:
+
+- streaming langsung WebRTC dengan HLS sebagai cadangan melalui MediaMTX
+- inferensi YOLO terjadwal per kamera
+- pencatatan deteksi dan gambar teranotasi
+- notifikasi melalui WebSocket, Telegram, email, dan speaker alarm
+- dashboard statistik kepatuhan
+- pengumpulan data latih untuk retensi model
+- manajemen pengguna dan penguncian perangkat
 
 ## Konteks Bisnis
 
-Di industri manufaktur, pergudangan, dan konstruksi, kepatuhan penggunaan APD (helm keselamatan, rompi, sepatu safety, masker) adalah syarat mutlak Keselamatan dan Kesehatan Kerja (K3). Pengawasan manual seringkali tidak efektif karena area kerja yang luas dan keterbatasan personel K3.
+Di manufaktur, pergudangan, dan konstruksi, penggunaan APD seperti helm, rompi, sepatu keselamatan, dan masker merupakan syarat Keselamatan dan Kesehatan Kerja (K3). Pengawasan manual sulit menjangkau area kerja yang luas dengan personel K3 yang terbatas.
 
-Edge PPE Monitoring hadir untuk:
-1. **Otomatisasi Pengawasan K3**: Mendeteksi pelanggaran atau kepatuhan APD secara real-time dan terjadwal.
-2. **Privasi & Keamanan Data (Zero Cloud)**: Seluruh pemrosesan stream video, inferensi AI, dan penyimpanan riwayat dilakukan lokal di edge device, menjaga privasi data pabrik.
-3. **Efisiensi Perangkat Keras**: Dioptimalkan untuk berjalan pada mini PC kelas menengah (misalnya Intel NUC, i3+, RAM 8GB) menggunakan inferensi CPU (PyTorch CPU / OpenVINO) tanpa memerlukan GPU workstation yang mahal.
-4. **Fleksibilitas Operasional**: Jadwal inferensi dapat dikustomisasi per kamera menggunakan ekspresi cron (misalnya hanya aktif pada jam kerja tertentu).
+Edge PPE Monitoring menjawab kebutuhan tersebut dengan beberapa tujuan:
 
----
+- Otomatisasi pengawasan. Sistem mendeteksi pelanggaran APD secara terjadwal tanpa pengawasan manual terus-menerus.
+- Privasi data. Semua stream, analitik, dan bukti gambar diproses serta disimpan di perangkat lokal, tidak dikirim ke cloud.
+- Efisiensi perangkat. Sistem berjalan pada mini PC kelas menengah (contoh Intel NUC, prosesor i3 ke atas, RAM 8 GB) dengan inferensi CPU tanpa GPU khusus.
+- Fleksibilitas operasional. Jadwal deteksi diatur per kamera dengan ekspresi cron dan zona waktu kamera, misalnya hanya aktif pada jam kerja.
 
-## Gambaran Arsitektur
+## Arsitektur
 
 <Mermaid
     config={{look: "handDrawn"}}
     chart={
         `flowchart TD
-    subgraph Video_Source["Video Sources"]
-        CAM1["IP Camera 1 (RTSP)"]
-        CAM2["IP Camera 2 (RTSP)"]
-        DEMO["Demo Video Loop"]
+    subgraph Sumber["Sumber gambar"]
+        CAM["Kamera IP (RTSP)"]
+        VID["File video unggahan"]
     end
 
-    subgraph Media_Layer["Media Streaming Layer"]
-        MTX["MediaMTX Server<br/>(:8554 RTSP, :8889 HLS, :8888 WebRTC)"]
+    MTX["MediaMTX<br/>RTSP :8554 · WebRTC :8888<br/>HLS :8889 · API :9997"]
+
+    subgraph Backend["Edge compute"]
+        API["FastAPI :8000<br/>REST API + WebSocket"]
+        BEAT["Celery Beat<br/>penjadwal tugas"]
+        REDIS[("Redis<br/>broker :6379")]
+        WORKER["Celery Worker<br/>inferensi YOLO"]
+        PG[("PostgreSQL :5432")]
     end
 
-    subgraph Backend_App["Edge Compute (Backend & AI)"]
-        API["FastAPI Application<br/>(:8000)"]
-        BEAT["Celery Beat<br/>(Task Scheduler)"]
-        REDIS[("Redis Broker<br/>:6379")]
-        WORKER["Celery Worker<br/>(YOLO Inference & Capture)"]
-        PG[("PostgreSQL Database<br/>:5432")]
-        FS["Local Storage<br/>(/images & /videos)"]
-    end
+    FS["Penyimpanan lokal<br/>images · videos · datasets · ai_models"]
+    UI["Frontend React<br/>dashboard browser"]
 
-    subgraph Client_App["Frontend Dashboard"]
-        UI["React 19 SPA<br/>(Tailwind v4 + shadcn/ui)"]
-    end
+    CAM --> MTX
+    VID -->|"FFmpeg publisher"| MTX
+    MTX -->|"WebRTC / HLS"| UI
+    MTX -->|"RTSP frame grab"| WORKER
 
-    CAM1 --> MTX
-    CAM2 --> MTX
-    DEMO --> MTX
-
-    MTX -->|"WebRTC / HLS Stream"| UI
-    MTX -.->|"RTSP Frame Grab"| WORKER
-
-    BEAT -->|"Enqueue Inference Tasks"| REDIS
+    BEAT -->|"kirim tugas"| REDIS
     REDIS --> WORKER
-
-    WORKER -->|"Inference (YOLOv11/v8)"| WORKER
-    WORKER -->|"Save Annotated JPG"| FS
-    WORKER -->|"Save Detection Log"| PG
-    WORKER -->|"Push Alert Event"| REDIS
-
+    WORKER -->|"hasil deteksi"| PG
+    WORKER -->|"gambar asli & teranotasi"| FS
+    WORKER -->|"publikasi notifikasi"| REDIS
     REDIS --> API
-    API -->|"WebSocket (:8000/ws)"| UI
-    UI -->|"REST API (:8000/api)"| API
-    FS -.->|"Serve Image Static"| API`
+    API -->|"WebSocket /ws/notification"| UI
+    UI -->|"REST /api"| API
+    FS -.->|"gambar bukti /images"| API`
     }
 />
 
----
+Aplikasi terdiri atas beberapa kontainer yang dijalankan bersama dengan Docker Compose:
 
-## Alur Deteksi & Notifikasi
+- `app`: server FastAPI, frontend statis, dan WebSocket.
+- `worker`: proses inferensi YOLO.
+- `beat`: penjadwal Celery yang membaca jadwal dari database.
+- `mediamtx`: server streaming RTSP, WebRTC, dan HLS.
+- `postgres`: penyimpanan konfigurasi kamera, pengguna, dan riwayat deteksi.
+- `redis`: broker tugas Celery dan saluran notifikasi.
 
-Inferensi AI dipicu secara berkala oleh Celery Beat sesuai konfigurasi cron schedule per kamera:
+Worker tidak membaca kamera secara langsung. Worker mengambil frame melalui URL RTSP MediaMTX (`/api/cameras/stream/{id}`), sehingga satu sumber RTSP yang sama dipakai untuk streaming dan inferensi. MediaMTX menerima koneksi RTSP melalui TCP agar stabil pada jaringan yang bermasalah.
+
+### Kenapa Docker Compose?
+
+Compose membuat seluruh layanan dapat dipasang sebagai satu kesatuan di perangkat edge. Konfigurasi, model, dan data tetap berada di host melalui volume bind mount, sehingga mudah dipindahkan atau diperbarui tanpa layanan cloud.
+
+## Alur Deteksi dan Notifikasi
+
+Inferensi dijalankan oleh Celery Beat. Setiap beberapa detik Beat membaca daftar kamera aktif dari database, lalu menjadwalkan tugas sesuai interval kamera. Tugas memeriksa apakah waktu saat ini berada dalam jendela cron dan zona waktu kamera. Jika di luar jendela atau inferensi dimatikan, tugas dilewati.
 
 <Mermaid
     config={{look: "handDrawn"}}
     chart={
         `sequenceDiagram
     participant B as Celery Beat
-    participant R as Redis
     participant W as Celery Worker
-    participant M as MediaMTX / RTSP
-    participant Y as YOLO Engine
+    participant M as MediaMTX
+    participant Y as YOLO
     participant DB as PostgreSQL
-    participant FS as Local Storage
-    participant API as FastAPI (WS Server)
-    participant UI as Browser (React UI)
+    participant FS as Penyimpanan lokal
+    participant R as Redis
+    participant API as FastAPI
+    participant UI as Browser
 
-    B->>R: Trigger task inferensi per kamera
-    R->>W: Dispatch task ke worker
-    W->>W: Validasi schedule & window aktif
-    W->>M: Grab frame terbaru via OpenCV
-    W->>Y: Eksekusi model YOLO (filter classes & conf)
-    alt Ditemukan Pelanggaran / Objek
-        W->>W: Draw bounding box & confidence label
-        W->>FS: Simpan gambar asli & gambar teranotasi
-        W->>DB: Catat riwayat ke tabel detections & inferenceresult
-        W->>API: Broadcast payload deteksi
-        API->>UI: Push alert via WebSocket (/ws/{camera_id})
-        UI->>UI: Render notifikasi alert & update tabel log
+    B->>W: Tugas run_detection(camera_id)
+    W->>W: Cek jadwal cron dan zona waktu
+    W->>M: Ambil frame dari URL RTSP
+    W->>Y: Deteksi dengan model, conf, IoU, kelas kamera
+    alt Ada deteksi di atas ambang
+        W->>FS: Simpan gambar asli dan teranotasi
+        W->>DB: Simpan hasil inferensi dan detail deteksi
+        W->>R: Publikasikan notifikasi
+        R->>API: Langganan saluran notifications
+        API->>UI: Kirim pesan melalui WebSocket
+        W->>UI: Kirim peringatan Telegram, email, dan speaker
     end`
     }
 />
 
----
+Ringkasan alur:
 
-## Komponen Utama
+1. Beat menjadwalkan tugas berdasarkan interval kamera (bawaan 5 detik).
+2. Worker mengambil frame melalui RTSP MediaMTX. Kegagalan koneksi dicoba ulang hingga 3 kali.
+3. YOLO menjalankan deteksi dengan model, ambang keyakinan, IoU, dan daftar kelas milik kamera.
+4. Jika ada objek di atas ambang, aplikasi menyimpan gambar asli dan gambar teranotasi ke `images/original/` dan `images/annotated/`, lalu mencatat hasil ke tabel inferensi dan deteksi.
+5. Notifikasi dikirim melalui Redis ke klien WebSocket. Peringatan Telegram, email, dan speaker dikirim dengan jeda minimum (cooldown) per kamera.
+6. Jika tidak ada deteksi, aplikasi tidak menyimpan gambar atau catatan.
 
-| Komponen | Lokasi File | Tanggung Jawab |
-| --- | --- | --- |
-| **FastAPI Core & Router** | `app/main.py`, `app/router/` | Endpoint REST API (CRUD kamera, riwayat deteksi, model AI, demo stream) dan WebSocket gateway. |
-| **Camera Service** | `app/services/camera_service.py` | Validasi RTSP, konfigurasi IP lokal, integrasi path ke MediaMTX API. |
-| **MediaMTX Service** | `app/services/mediamtx_service.py` | Manajemen dinamis path streaming RTSP/WebRTC/HLS pada server MediaMTX secara runtime tanpa restart. |
-| **Frame Capture Service** | `app/services/frame_capture_service.py` | Akuisisi frame dari RTSP stream dengan fallback retry logic saat koneksi drop. |
-| **YOLO Service** | `app/services/yolo_service.py` | Wrapper Ultralytics YOLO dengan in-memory model caching, NMS tuning (conf & IoU), dan class filtering. |
-| **Inference Task & Beat** | `app/tasks/inference_task.py`, `app/celery_app.py` | Eksekusi background task terjadwal untuk frame capture, inferensi AI, dan penyimpanan data. |
-| **Inference Scheduler** | `app/services/inference_scheduler_service.py` | Evaluasi ekspresi cron dan validasi zona waktu aktif per kamera. |
-| **Notification Service** | `app/services/notification_service.py` | Formatting template notifikasi dinamis dan broadcast pesan via WebSocket. |
-| **Database Models** | `app/models/database.py` | Definisi SQLModel untuk entitas `Camera`, `InferenceResult`, `Detection`, dan `User`. |
-| **Frontend UI** | `frontend/src/` | SPA React 19 dengan multi-view kamera, video player WebRTC/HLS, dashboard statistik, dan log viewer. |
-
----
+Kelompok pelanggaran ditentukan dari nama kelas. Nama yang diawali `NO-` atau `TIDAK-MENGGUNAKAN` dihitung sebagai pelanggaran APD. Perhitungan ini dipakai pada dashboard dan penandaan jenis notifikasi.
 
 ## Fitur Utama
 
-### 1. Manajemen Multi-Kamera
-- Mendukung hingga 4 kamera IP aktif secara simultan dengan validasi subnet IP lokal (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
-- Fitur *dummy stream* / file video demo lokal untuk kemudahan demonstrasi tanpa kamera fisik.
-- Pengaturan dinamis path MediaMTX via REST API tanpa perlu me-restart service streaming.
+### 1. Manajemen kamera
 
-### 2. Penjadwalan Inferensi Fleksibel (Timezone-Aware)
-- Jadwal deteksi dikonfigurasi per kamera menggunakan ekspresi cron (misalnya `* 8-17 * * 1-5` untuk hari kerja).
-- Evaluasi jadwal berbasis zona waktu lokal kamera (misalnya `Asia/Jakarta`).
+Kamera dapat berasal dari URL RTSP atau file video yang diunggah. Sebelum disimpan, URL RTSP dapat diuji untuk memastikan sumber dapat dijangkau dan membawa stream video. File video dibatasi 500 MB dengan format MP4, MOV, atau MKV dan codec yang didukung.
 
-### 3. Model AI & Parameter Tuning
-- Mendukung pemuatan model YOLO (`.pt`) secara dinamis dari folder `ai_models/`.
-- Ambang batas deteksi (*confidence threshold*) dan IoU threshold dapat diatur per kamera.
-- Pemilihan kelas spesifik (misal: person, helmet, vest) untuk menyaring objek yang tidak relevan.
+Setiap kamera memiliki nama unik, lokasi opsional, pengaturan deteksi, model, template notifikasi, serta target notifikasi. Kamera dapat dinonaktifkan atau dihapus dengan soft delete; riwayat deteksi tetap tersimpan.
 
-### 4. Live Streaming & Notifikasi Real-time
-- Streaming latensi rendah menggunakan WebRTC dengan fallback HLS melalui MediaMTX.
-- Notifikasi deteksi instan disalurkan via WebSocket langsung ke antarmuka pengguna dengan format teks yang dapat dikustomisasi (*template tokens*: `[Class]`, `[Camera Name]`, `[Time]`).
+Target awal sistem adalah 4 kamera sekaligus. Jumlah tersebut merupakan target desain, bukan batas teknis yang ditegakkan pada kode.
 
-### 5. Detection Logs & Visual Audit
-- Setiap deteksi menyimpan snapshot gambar mentah dan gambar teranotasi (bounding box & confidence).
-- Metadata koordinat box, kelas, dan waktu eksekusi tersimpan rapi di PostgreSQL untuk audit berkala.
+### 2. Penjadwalan inferensi
 
----
+Jadwal menggunakan ekspresi cron dengan bentuk terbatas:
+
+- menit harus `*` agar pengecekan berjalan setiap menit pada jendela aktif
+- jam berupa `*` atau rentang, misalnya `9-17`
+- hari berupa `*`, rentang, atau daftar, misalnya `1-5`
+- tanggal dan bulan harus `*`
+
+Jadwal dievaluasi pada zona waktu kamera, misalnya `Asia/Jakarta`. Ekspresi dibentuk melalui antarmuka, bukan diisi bebas. Perubahan kamera langsung terbaca oleh Beat pada putaran berikutnya.
+
+Selain jadwal, kamera memiliki interval pengecekan (bawaan 5 detik) dan sakelar aktif atau nonaktif.
+
+### 3. Model dan parameter deteksi
+
+Model dapat berupa file `.pt` atau folder ekspor OpenVINO yang dibungkus zip. Model diunggah melalui manajemen model dan disimpan di `ai_models/`. Model yang dihapus atau diganti akan dimuat ulang oleh worker.
+
+Setiap kamera dapat memakai model berbeda dengan ambang keyakinan (confidence), ambang IoU, dan daftar kelas deteksi sendiri. Model dimuat ke memori dan disimpan sementara berdasarkan kombinasi model, ambang, dan kelas. Default aplikasi memakai model OpenVINO `ppe_detector_openvino_model`.
+
+### 4. Streaming dan notifikasi
+
+Streaming langsung memakai WebRTC melalui MediaMTX, dengan HLS sebagai cadangan. Path MediaMTX dibuat, diubah, atau dihapus melalui API saat kamera ditambah atau diperbarui, tanpa restart layanan streaming.
+
+Notifikasi browser dikirim melalui satu saluran WebSocket `/ws/notification`. Klien harus menyertakan token JWT. Selain browser, aplikasi dapat mengirim peringatan ke:
+
+- Telegram, dengan gambar teranotasi sebagai lampiran dan pesan teks
+- email melalui SMTP
+- speaker jarak jauh, dengan memutar audio sesuai kelas pelanggaran yang dipetakan
+
+Teks notifikasi memakai template per kamera. Token yang tersedia: `[Class]`, `[Camera Name]`, `[Time]`, `[Location]`, dan `[Count]`.
+
+### 5. Catatan deteksi dan dashboard
+
+Antarmuka menampilkan riwayat deteksi dengan gambar mini dan detail. Gambar disajikan dari `/images/`. Dashboard menampilkan jumlah deteksi, jumlah pelanggaran, tingkat kepatuhan, tren per hari atau minggu, serta rincian per kelas dan per kamera. Periode laporan dapat dipilih hingga 90 hari dengan zona waktu tertentu.
+
+### 6. Pengumpulan data latih
+
+Sistem dapat mengumpulkan frame dengan deteksi keyakinan rendah pada rentang tertentu. Frame disimpan bersama label semu dari YOLO untuk pelabelan ulang dan pelatihan model. Data dapat difilter dan diekspor sebagai zip. Fitur ini bersifat opsional dan memiliki batas jumlah sampel serta jeda penyimpanan per kamera.
+
+### 7. Retensi bukti
+
+Tangkapan asli, gambar teranotasi, dan catatan deteksi dapat dibersihkan otomatis berdasarkan masa simpan. Pembersihan berjalan setiap hari tengah malam pada zona waktu yang ditentukan. Kebijakan ini dimatikan secara bawaan.
+
+### 8. Pengguna dan penguncian perangkat
+
+Aplikasi memakai login JWT. Akun pertama dapat dibuat melalui variabel lingkungan saat tabel pengguna masih kosong. Perbedaan peran:
+
+- admin: mengelola pengguna, model, dataset, speaker, dan pengaturan
+- pengguna biasa: melihat dashboard, kamera, dan riwayat deteksi
+
+Sistem juga mengunci aplikasi pada perangkat tertentu berdasarkan alamat MAC yang terdaftar. Jika perangkat tidak terdaftar, seluruh endpoint utama mengembalikan 503, kecuali `/health` dan `/api/status`. Alasan penguncian tidak ditampilkan ke pengguna. Untuk mendaftarkan perangkat, MAC perlu ditambahkan pada kode lalu image dibangun ulang.
 
 ## Tech Stack
 
-| Lapisan | Teknologi | Deskripsi |
+| Lapisan | Teknologi | Keterangan |
 | --- | --- | --- |
-| **Backend API** | FastAPI, Python 3.11 | High-performance asynchronous web server |
-| **ORM & Migrations** | SQLModel, Alembic | Type-safe ORM berbasis Pydantic & SQLAlchemy |
-| **Task Queue & Scheduler** | Celery, Celery Beat, Redis | Background worker & cron scheduler untuk task inferensi |
-| **Computer Vision / AI** | Ultralytics YOLO, OpenCV, PyTorch CPU | Object detection & image processing di CPU edge device |
-| **Media Streaming** | MediaMTX | RTSP / WebRTC / HLS streaming server |
-| **Database** | PostgreSQL 16 | Penyimpanan konfigurasi kamera dan log deteksi |
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui | Single Page Application untuk monitoring dan konfigurasi |
-| **Dev & Packaging** | uv, Ruff | Dependency management cepat dan linting/formatting Python |
-| **Deployment** | Docker & Docker Compose | Multi-container edge orchestration |
+| Backend API | FastAPI, Python 3.11 | REST API, WebSocket, dan penyajian frontend statis |
+| ORM dan migrasi | SQLModel, Alembic | Model data dan migrasi database |
+| Antrean dan penjadwalan | Celery, Celery Beat, Redis | Tugas inferensi dan penjadwal berbasis database |
+| Computer vision | Ultralytics YOLO, OpenCV, PyTorch CPU | Deteksi objek pada perangkat edge |
+| Streaming | MediaMTX | RTSP, WebRTC, dan HLS |
+| Database | PostgreSQL | Konfigurasi kamera, pengguna, dan riwayat deteksi |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui | Dashboard pemantauan dan konfigurasi |
+| Utilitas | uv, Ruff | Manajemen dependensi dan linting Python |
+| Deployment | Docker dan Docker Compose | Orkestrasi kontainer edge |
 
----
+Prometheus dan Grafana tersedia pada compose pengembangan untuk metrik dan dashboard server. Endpoint metrik tersedia di `/metrics` pada API dan `:9100` pada worker.
 
-## Deployment & Konfigurasi Edge
+## Deployment
 
-Sistem dijalankan pada edge device menggunakan Docker Compose:
+Sistem dijalankan di perangkat edge dengan Docker Compose:
 
 ```bash
-# Clone repository
 git clone https://github.com/PT-Ravelware-Technology-Indonesia/edge-ppe-monitoring.git
 cd edge-ppe-monitoring
-
-# Setup environment
 cp .env.example .env
-
-# Jalankan seluruh stack (Postgres, Redis, MediaMTX, FastAPI, Celery Worker, Celery Beat)
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-Dashboard monitoring dapat langsung diakses melalui browser pada port `8000` (`http://<ip-edge-device>:8000`).
+Dashboard dapat diakses melalui browser pada port 8000, misalnya `http://<ip-edge-device>:8000`. Dokumentasi API tersedia di `/scalar`.
+
+Entrypoint menunggu PostgreSQL dan Redis siap, menjalankan migrasi Alembic, menyiapkan folder `images/original` dan `images/annotated`, lalu menjalankan server. Volume prod menyimpan `ai_models`, `public`, `images`, `videos`, dan `datasets`. Mount `/sys` dipakai untuk membaca alamat MAC perangkat.
+
+Compose produksi menjalankan postgres, redis, pgadmin, mediamtx, app, worker, dan beat. pgadmin tersedia pada port 8080. Compose pengembangan menambahkan Prometheus (port 9090) dan Grafana (port 3005).
+
+Saat memperbarui versi, build ulang image dan jalankan kembali compose. File database dan bukti berada pada volume, sehingga data tetap tersimpan selama volume tidak dihapus.
+
+## Catatan Teknis
+
+- Worker mengambil frame melalui MediaMTX, bukan langsung ke kamera, agar jalur streaming dan inferensi konsisten.
+- Kegagalan capture dicoba ulang 3 kali dengan jeda bertambah. Kegagalan tugas lain dicoba ulang oleh Celery.
+- Kegagalan Telegram, email, atau speaker tidak menggagalkan tugas inferensi.
+- Model dimuat ulang saat waktu ubah file berubah.
+- Beat hanya menjadwalkan kamera aktif dengan inferensi aktif. Perubahan jadwal terbaca pada putaran berikutnya.
+- Selama perangkat terkunci, Beat tidak menjadwalkan tugas dan tugas yang masuk dibatalkan.
