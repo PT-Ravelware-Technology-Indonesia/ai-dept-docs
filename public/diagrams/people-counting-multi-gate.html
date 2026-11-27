@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasus UR: empat gerbang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper: #f3f5fb;
+      --ink: #010101;
+      --muted: #454545;
+      --soft: #636363;
+      --accent: #19398d;
+      --accent-tint: rgba(25,57,141,0.08);
+      --rule: rgba(1,1,1,0.12);
+      --rule-solid: #e3e3e3;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--paper); color: var(--ink); padding: 1.5rem; }
+    .frame { max-width: 1280px; width: 100%; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 1rem; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 0; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+    .zone { fill: rgba(1,1,1,0.02); stroke: var(--rule); stroke-width: 0.8; }
+    .zone-label { font-family: var(--font-mono); font-size: 7px; font-weight: 500; letter-spacing: 0.14em; fill: var(--soft); }
+    .mask { fill: var(--paper); }
+    .arrow { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+    .arrow-accent { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+    .marker-muted { fill: var(--muted); }
+    .marker-accent { fill: var(--accent); }
+    .label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em; fill: var(--soft); }
+    .node { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
+    .node-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.2; }
+    .node-store { fill: rgba(1,1,1,0.05); stroke: var(--muted); stroke-width: 1; }
+    .node-input { fill: rgba(69,69,69,0.10); stroke: var(--soft); stroke-width: 1; }
+    .node-name { font-family: var(--font-sans); font-size: 14px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+    .node-sub { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); text-anchor: middle; }
+    .tag-box { fill: transparent; stroke: var(--rule-solid); stroke-width: 0.8; }
+    .tag-text { font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.08em; fill: var(--soft); text-anchor: middle; }
+    .callout { font-family: var(--font-serif); font-size: 14px; font-style: italic; fill: var(--muted); }
+    .legend-line { stroke: var(--rule); stroke-width: 0.8; }
+    .legend-text { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.14em; fill: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Diagram Design</p>
+    <h1>Kasus UR: empat gerbang, dua edge</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gate-title gate-desc">
+        <title id="gate-title">Kasus UR: empat gerbang, dua edge</title>
+        <desc id="gate-desc">Empat kamera gerbang dibagi ke dua perangkat edge, lalu hitungannya digabung ke satu area milik site.</desc>
+        <defs>
+          <marker id="gate-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-muted" points="0 0, 8 3, 0 6"/></marker>
+          <marker id="gate-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-accent" points="0 0, 8 3, 0 6"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="var(--paper)"/>
+
+        <rect class="zone" x="700" y="220" width="560" height="260" rx="8"/>
+        <rect class="mask" x="712" y="224" width="232" height="14" rx="2"/>
+        <text class="zone-label" x="828" y="234" text-anchor="middle">SITE A · AREA DIMILIKI SITE</text>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,148 H344 Q360,148 360,164 V212 Q360,228 376,228 H380"/>
+        <rect class="mask" x="292" y="128" width="40" height="12" rx="2"/>
+        <text class="label" x="312" y="137" text-anchor="middle">RTSP</text>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,268 H344 Q360,268 360,252 V216 Q360,204 376,204 H380"/>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,388 H344 Q360,388 360,404 V448 Q360,460 376,460 H380"/>
+        <rect class="mask" x="292" y="368" width="40" height="12" rx="2"/>
+        <text class="label" x="312" y="377" text-anchor="middle">RTSP</text>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,508 H344 Q360,508 360,492 V476 Q360,464 376,464 H380"/>
+
+        <path class="arrow-accent" marker-end="url(#gate-arrow-accent)" d="M580,212 H620 Q636,212 636,228 V304 Q636,320 652,320 H732"/>
+        <rect class="mask" x="640" y="260" width="80" height="12" rx="2"/>
+        <text class="label" x="680" y="269" text-anchor="middle">OKUPANSI</text>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M580,452 H636 Q652,452 652,436 V368 Q652,352 668,352 H732"/>
+        <rect class="mask" x="656" y="396" width="80" height="12" rx="2"/>
+        <text class="label" x="696" y="405" text-anchor="middle">OKUPANSI</text>
+
+        <path class="arrow" marker-end="url(#gate-arrow)" d="M960,328 H1032"/>
+        <rect class="mask" x="968" y="296" width="52" height="12" rx="2"/>
+        <text class="label" x="994" y="305" text-anchor="middle">SITE</text>
+
+        <rect class="node-input" x="60" y="120" width="200" height="56" rx="6"/>
+        <rect class="tag-box" x="68" y="126" width="28" height="12" rx="2"/>
+        <text class="tag-text" x="82" y="135">CAM</text>
+        <text class="node-name" x="160" y="146">Gerbang A</text>
+        <text class="node-sub" x="160" y="162">Luar ↔ Area Utama</text>
+
+        <rect class="node-input" x="60" y="240" width="200" height="56" rx="6"/>
+        <rect class="tag-box" x="68" y="246" width="28" height="12" rx="2"/>
+        <text class="tag-text" x="82" y="255">CAM</text>
+        <text class="node-name" x="160" y="266">Gerbang B</text>
+        <text class="node-sub" x="160" y="282">Luar ↔ Area Utama</text>
+
+        <rect class="node-input" x="60" y="360" width="200" height="56" rx="6"/>
+        <rect class="tag-box" x="68" y="366" width="28" height="12" rx="2"/>
+        <text class="tag-text" x="82" y="375">CAM</text>
+        <text class="node-name" x="160" y="386">Gerbang C</text>
+        <text class="node-sub" x="160" y="402">Luar ↔ Area Utama</text>
+
+        <rect class="node-input" x="60" y="480" width="200" height="56" rx="6"/>
+        <rect class="tag-box" x="68" y="486" width="28" height="12" rx="2"/>
+        <text class="tag-text" x="82" y="495">CAM</text>
+        <text class="node-name" x="160" y="506">Gerbang D</text>
+        <text class="node-sub" x="160" y="522">Luar ↔ Area Utama</text>
+
+        <rect class="node" x="380" y="180" width="200" height="64" rx="6"/>
+        <rect class="tag-box" x="388" y="186" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="410" y="195">EDGE</text>
+        <text class="node-name" x="480" y="211">Edge-01</text>
+        <text class="node-sub" x="480" y="227">gerbang A dan B</text>
+
+        <rect class="node" x="380" y="420" width="200" height="64" rx="6"/>
+        <rect class="tag-box" x="388" y="426" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="410" y="435">EDGE</text>
+        <text class="node-name" x="480" y="451">Edge-02</text>
+        <text class="node-sub" x="480" y="467">gerbang C dan D</text>
+
+        <rect class="node-accent" x="740" y="280" width="220" height="96" rx="6"/>
+        <rect class="tag-box" x="748" y="286" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="770" y="295">AREA</text>
+        <text class="node-name" x="850" y="328">Area Utama</text>
+        <text class="node-sub" x="850" y="346">milik Site A</text>
+        <text class="node-sub" x="850" y="364">gabungan 4 gerbang</text>
+
+        <rect class="node-store" x="1040" y="280" width="180" height="96" rx="6"/>
+        <rect class="tag-box" x="1048" y="286" width="36" height="12" rx="2"/>
+        <text class="tag-text" x="1066" y="295">SITE</text>
+        <text class="node-name" x="1130" y="328">Total site</text>
+        <text class="node-sub" x="1130" y="346">jumlah area</text>
+        <text class="node-sub" x="1130" y="364">tanpa Luar</text>
+
+        <text class="callout" x="744" y="520">Jika Edge-02 offline, area ditandai data tidak lengkap.</text>
+
+        <line class="legend-line" x1="30" y1="624" x2="1250" y2="624"/>
+        <text class="legend-text" x="30" y="644">LEGENDA</text>
+        <text class="legend-text" x="120" y="644">Video dan hitungan</text>
+        <line class="arrow" x1="270" y1="640" x2="318" y2="640" marker-end="url(#gate-arrow)"/>
+        <text class="legend-text" x="350" y="644">Gabungan ke area site</text>
+        <line class="arrow-accent" x1="540" y1="640" x2="588" y2="640" marker-end="url(#gate-arrow-accent)"/>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

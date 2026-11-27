@@ -2,166 +2,253 @@
 title: People Counting
 ---
 
-|        |   |
-|--------|------|
-| **Link Repo AI Engine** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/people-traffic-ai-engine">https://github.com/PT-Ravelware-Technology-Indonesia/people-traffic-ai-engine</Link> |
-| **Author AI Engine** | Abdurrahman Al Adalah |
-| **Link Repo Backend** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/site-monitoring">https://github.com/PT-Ravelware-Technology-Indonesia/site-monitoring</Link> |
-| **Author Backend** | Mochamad Arya El Rumy |
-| **Link Repo Frontend** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/site-monitoring-fe">https://github.com/PT-Ravelware-Technology-Indonesia/site-monitoring-fe</Link> |
-| **Author Frontend** | Deepseek V4 Flash |
-| **Project Manager** | TBA |
+| | |
+|---|---|
+| Repo engine | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/people-traffic-ai-engine">people-traffic-ai-engine</Link> |
+| Repo backend dan dashboard | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/site-monitoring">site-monitoring</Link> |
+| Penulis engine | Abdurrahman Al Adalah |
+| Penulis backend | Mochamad Arya El Rumy |
+| Penulis dashboard | Deepseek V4 Flash |
+| Manajer proyek | TBA |
 
-## Project Overview
+## Ringkasan
 
-People Counting menghitung orang yang masuk dan keluar di suatu area secara otomatis dari kamera CCTV. Hasilnya tampil di dashboard secara langsung, lengkap dengan video yang sudah diberi kotak di tiap orang.
+People Counting menghitung orang yang masuk dan keluar dari suatu area menggunakan kamera CCTV. Engine mendeteksi orang, mengikuti pergerakannya, lalu menghitungnya saat melewati garis virtual. Hasilnya muncul di dashboard bersama video yang sudah diberi kotak pada setiap orang.
 
-Fitur utama:
+Kemampuan utamanya:
 
-- Deteksi dan penghitungan orang real-time dari kamera atau file video
-- Hingga **4 kamera sekaligus** dalam satu node
-- Jumlah orang di dalam area saat ini (*occupancy*), tetap tersimpan walau engine restart
-- Foto setiap orang yang lewat garis (*gallery*)
-- Banyak node di banyak lokasi, dikelola dari satu dashboard
+- deteksi dan penghitungan secara langsung dari kamera RTSP atau file video
+- hingga 4 sumber video aktif dalam satu node
+- jumlah orang di dalam area yang tetap tersimpan saat engine di-restart
+- foto setiap orang yang melewati garis
+- banyak node dari satu dashboard
 
----
+## Konteks bisnis
 
-## Konteks Bisnis
+Penghitungan manual di pintu memakan waktu dan mudah meleset, terutama saat ramai. Sistem ini menggantikan penghitungan tersebut dengan data yang terus diperbarui.
 
-Tujuannya menggantikan hitung manual yang melelahkan dan mudah meleset:
+Manfaat utamanya:
 
-- **Monitoring real-time**: tahu berapa orang di dalam area saat ini
-- **Data untuk keputusan**: tren pengunjung per periode untuk kebutuhan operasional
-- **Otomatis**: tidak perlu petugas yang menghitung di pintu
-
----
+- operator mengetahui berapa orang berada di dalam area saat ini
+- data masuk dan keluar tersedia per jam, hari, dan area
+- tidak ada petugas yang perlu menghitung di pintu secara terus-menerus
 
 ## Arsitektur
 
-Sistem terdiri dari tiga bagian:
-
 | Bagian | Repo | Tugas |
 |---|---|---|
-| **Engine** (satu per node) | `people-traffic-ai-engine` | Baca kamera, deteksi dan hitung orang, kirim video dan hasil hitungan |
-| **Backend** | `site-monitoring` | Simpan data Site, Node, Camera, terima hasil hitungan, jadi sumber ID |
-| **Frontend** | `site-monitoring-fe` | Dashboard untuk operator |
+| Engine | `people-traffic-ai-engine` | Membaca kamera, mendeteksi orang, menghitung, dan mengirim video serta data |
+| Backend | `site-monitoring/backend` | Menyimpan Site, Node, Camera, dan hasil hitungan |
+| Dashboard | `site-monitoring/frontend` | Antarmuka bagi operator |
 
-<Mermaid
-    config={{look: "handDrawn"}}
-    chart={
-        `flowchart TD
-    CAM["Kamera / CCTV"] --> ENG["Engine (node)<br/>YOLO11 + ByteTrack"]
-    ENG -->|"video"| MTX["MediaMTX<br/>HLS :8888"]
-    ENG -->|"STATUS / DATA / EVENT"| MQ["MQTT Broker"]
-    MQ --> BE["Backend<br/>site-monitoring"]
-    BE --> DB[("Database")]
-    BE --> FE["Dashboard<br/>site-monitoring-fe"]
-    MTX -->|"proxy"| FE
-    BE -->|"REST /camera/*"| ENG
-    FE --> OP["Operator"]`
-    }
+<iframe
+  src="/diagrams/people-counting-architecture.html"
+  title="Arsitektur people counting"
+  width="100%"
+  height="520"
+  loading="lazy"
+  style={{ border: 0, maxWidth: "100%" }}
 />
 
-Ada tiga jalur yang jalan bersamaan:
+Area adalah milik Site, bukan milik Node. Karena itu, satu Site bisa memakai beberapa Node dan hasil hitungannya digabung di Area yang sama. Diagram di bawah memakai contoh Site dengan dua Node dan empat gerbang. Geser diagram secara horizontal bila tidak muat di layar.
 
-1. **Kontrol (REST).** Operator mengatur kamera dari dashboard. Backend meneruskan perintahnya ke engine di node yang dituju.
-2. **Video (HLS).** Engine mengirim frame yang sudah diberi kotak ke MediaMTX, lalu disajikan sebagai HLS. Dashboard memutarnya lewat proxy, tanpa membebani backend.
-3. **Data (MQTT).** Engine mengirim status dan hasil hitungan ke broker. Backend menerimanya, menyimpan, dan menyajikannya ke dashboard.
+Ada empat jalur yang berjalan bersamaan.
 
----
+1. **Pairing.** Node meminta kode, admin mengklaim kode di dashboard, lalu node menerima identitas dan kredensial MQTT.
+2. **Kontrol.** Backend meneruskan perintah pengelolaan kamera ke REST API engine.
+3. **Video.** Engine mengirim frame yang sudah diberi kotak ke MediaMTX cloud. Dashboard memutarnya lewat proxy `/sources`.
+4. **Data.** Engine mengirim status dan hasil hitungan ke broker. Backend menyimpannya, lalu menyajikannya di dashboard.
 
-## Alur Proses
+## Pairing node
 
-### 1. Deteksi
+Pairing adalah cara node bergabung ke sistem. Setelah pairing, node mendapat `Site.id`, `Node.id`, dan kredensial MQTT. Kredensial ini disimpan di `PAIRING_STATE_DIR`. Nilainya menggantikan `MQTT_SITE_ID`, `MQTT_NODE_ID`, `MQTT_USERNAME`, dan `MQTT_PASSWORD` di `.env`.
 
-<Mermaid
-    config={{look: "handDrawn"}}
-    chart={
-        `flowchart LR
-    A[Stream Kamera] --> B[Frame Capture]
-    B --> C[Inference Model]
-    C --> D[Tracking<br/>ByteTrack]
-    D --> E[Cek Lewat Garis<br/>posisi kaki]
-    E --> F[Update Count<br/>IN / OUT]`
-    }
-/>
+Alurnya:
 
-#### Cara orang dihitung
+1. Buka `http://<alamat-node>:8000/pairing` di perangkat node.
+2. Pilih **Mulai pairing**. Engine membuat sesi dengan kode enam digit yang berlaku 10 menit.
+3. Admin membuka `{PAIRING_CLOUD_URL}/pair`, memasukkan kode, memilih Site, lalu memberi nama node.
+4. Backend membuat Node, `node_secret`, dan pengguna MQTT. Bila konfigurasi Tailscale tersedia, backend juga membuat auth key.
+5. Engine polling sesi sampai statusnya `claimed`. Di produksi, engine menjalankan `tailscale up`, membaca alamat IP Tailscale, lalu mengirimkannya kembali lewat permintaan `complete`.
+6. Backend menyimpan alamat node. Node tampil online setelah status retained diterima backend.
 
-- Setiap orang yang terdeteksi diberi **track ID** supaya bisa diikuti dari frame ke frame.
-- Titik yang dihitung adalah **posisi kaki**, yaitu tengah sisi bawah box. Posisi kaki lebih stabil daripada titik tengah box saat kamera miring atau badan atas tertutup orang lain.
-- Orang dihitung **IN** atau **OUT** saat posisi kakinya melewati garis penghitung. Orang yang lewat di samping ujung garis tidak dihitung.
-- Satu orang hanya dihitung sekali per arah sampai ia kembali melewati garis ke arah sebaliknya.
-- Karena yang dihitung posisi kaki, garis penghitung digambar **di lantai** area lewat, bukan setinggi badan.
+QR di halaman pairing mengikuti status node. Saat sesi masih menunggu, QR membuka halaman klaim dengan kode. Saat node sudah paired, QR membuka dashboard.
 
-#### Tampilan di video
+Untuk pengembangan tanpa Tailscale, set `PAIRING_SKIP_TAILSCALE=true` dan isi `PAIRING_DEV_VPN_IP` dengan alamat IP yang reachable. Jangan pakai pengaturan ini di produksi.
+
+Variabel yang paling penting:
+
+| Variable | Fungsi |
+|---|---|
+| `PAIRING_CLOUD_URL` | Alamat dasar dashboard tempat admin mengklaim kode |
+| `PAIRING_STATE_DIR` | Tempat `state.json`, `credentials.json`, dan kunci perangkat |
+| `PAIRING_DEVICE_NAME` | Nama perangkat yang tampil di dashboard |
+| `PAIRING_SKIP_TAILSCALE` | Melewati `tailscale up` hanya untuk pengembangan |
+| `PAIRING_DEV_VPN_IP` | Alamat IP tetap yang dipakai saat Tailscale dilewati |
+
+## Cara kerja penghitungan
+
+Engine tidak menghitung orang dari jumlah kotak di satu frame. Engine mengikuti setiap orang dari frame ke frame, lalu menghitung saat posisinya melewati garis.
+
+Berikut langkahnya.
+
+1. Model YOLO11 mendeteksi orang pada setiap frame. Hanya kelas orang yang dipakai.
+2. ByteTrack memberi `track_id` pada setiap orang. Nomor ini tetap sama selama orang itu terlihat, sehingga engine bisa membedakan orang baru dari orang yang sama di frame berikutnya.
+3. Titik yang diikuti adalah anchor, yaitu tengah sisi bawah kotak. Titik ini dipakai sebagai posisi kaki. Titik tengah kotak bisa bergeser saat kamera miring atau badan atas tertutup orang lain.
+4. Garis penghitung dinyatakan oleh `line_start` dan `line_end` dalam piksel. Dashboard menyimpan koordinat dalam rentang 0 sampai 1. Backend mengalikannya dengan lebar dan tinggi frame sebelum mengirimnya ke engine.
+5. `in_coords` menentukan sisi masuk. Engine memakai perkalian silang antara garis dan titik itu untuk menetapkan tanda sisi. Tanpa `in_coords`, engine memakai `IN_SIGN`.
+6. Pada setiap frame, engine menyimpan sisi dan posisi anchor terakhir untuk tiap `track_id`.
+7. Engine menghitung orang hanya ketika lintasan anchor dari frame sebelumnya ke frame saat ini memotong segmen garis, bukan perpanjangan garis. Orang yang lewat di samping ujung garis tidak dihitung.
+8. Pergerakan dari sisi keluar ke sisi masuk menambah `count_in`. Pergerakan sebaliknya menambah `count_out`.
+9. Satu `track_id` hanya dihitung sekali per arah. Jika orang itu bergerak balik melewati garis, arahnya berubah dan penghitungan di arah sebelumnya diizinkan lagi. Cara ini mencegah penghitungan ganda akibat getar di sekitar garis.
+10. Nilai counter bertambah segera. Angka yang ditampilkan dan pesan MQTT ditunda selama `CROSSING_DISPLAY_DELAY`, yaitu 2,5 detik secara bawaan.
+
+Karena yang diikuti adalah posisi kaki, garis penghitung harus digambar di lantai tempat orang lewat, bukan setinggi badan.
+
+Tampilan pada video:
 
 | Tanda | Arti |
 |---|---|
-| Kotak hijau + `ID:n` | Orang terdeteksi dan nomor track-nya |
-| Titik merah di bawah kotak | Titik yang dipakai untuk menghitung (posisi kaki) |
+| Kotak dengan `ID:n` | Orang terdeteksi dengan nomor track |
+| Titik di tengah sisi bawah kotak | Anchor yang dipakai untuk menghitung |
 | Garis merah | Garis penghitung |
-| Label `IN` / `OUT` | Sisi masuk dan sisi keluar |
+| Label IN dan OUT | Sisi masuk dan sisi keluar |
 
-### 2. Pengiriman Data
+## Occupancy dan zona
 
-Setiap orang yang melewati garis memicu pengiriman data ke broker MQTT. Topic-nya berpola `{JENIS}/{site}/{node}/{camera}`.
+Occupancy adalah jumlah orang di dalam area pada saat ini. Engine menyimpan nilainya per sumber di `data/occupancy.json`. Nilai awal berasal dari *Initial Occupancy* di dashboard.
 
-| Topic | Kapan dikirim | Isi |
+Aturannya sederhana:
+
+- crossing masuk menambah occupancy 1.
+- crossing keluar mengurangi occupancy 1.
+- occupancy tidak pernah lebih rendah dari 0.
+- mengubah *Initial Occupancy* ke nilai yang berbeda langsung menetapkan occupancy baru. Nilai yang sama tidak mengubah apa pun.
+- occupancy tetap tersimpan saat pipeline atau engine di-restart.
+
+Zona memberi nama pada sisi garis. Di pengaturan kamera, `zone_from` diisi "Luar" dan `zone_to` diisi "Area Utama". Saat orang masuk, backend mengurangi 1 dari zona asal dan menambah 1 ke zona tujuan. Zona "Luar" adalah zona sistem, jadi occupancy-nya tidak dihitung. Yang berubah adalah occupancy "Area Utama". Saat orang keluar, arah zona dibalik.
+
+Aturan yang sama dipakai untuk tangga, lift, dan koridor. Garis antararea memindahkan 1 orang dari area asal ke area tujuan. Total Site tetap, karena orang itu masih berada di Site yang sama. Garis Luar ↔ Area mengubah total Site.
+
+## Pengiriman data
+
+Setiap hasil dikirim ke broker MQTT dengan topik `{JENIS}/{site}/{node}/{camera}`.
+
+| Topik | Kapan dikirim | Isi |
 |---|---|---|
-| `STATUS/{site}/{node}` | Node online atau offline (offline otomatis kalau engine mati mendadak) | status |
-| `STATUS/{site}/{node}/{camera}` | Inference kamera mulai atau berhenti | status, ukuran frame, URL sumber |
-| `DATA/{site}/{node}/{camera}` | Tiap orang lewat garis | jumlah masuk, keluar, occupancy |
-| `EVENT/{site}/{node}/{camera}` | Tiap orang lewat garis | foto orang, foto frame, arah, posisi |
+| `STATUS/{site}/{node}` | Node online atau offline | status node |
+| `STATUS/{site}/{node}/{camera}` | Inference kamera mulai atau berhenti | status kamera, ukuran frame, dan URL sumber |
+| `DATA/{site}/{node}/{camera}` | Tiap crossing | masuk, keluar, occupancy, zona, dan waktu |
+| `EVENT/{site}/{node}/{camera}` | Tiap crossing | foto orang, foto frame, arah, dan posisi |
 
-Foto (`EVENT`) dikirim terpisah dari `DATA`, jadi kalau foto gagal terkirim, hitungannya tetap aman.
+Foto dikirim terpisah dari hitungan. Jika foto gagal dikirim, hitungan tetap masuk. Saat MQTT terputus, foto dilewati. Engine tidak menumpuk foto di memori.
 
-### 3. Occupancy
+Backend menandai node offline ketika status offline diterima. Semua kamera di bawah node itu ikut offline, termasuk saat engine mati mendadak dan tidak sempat mengirim status per kamera.
 
-Occupancy = jumlah orang di dalam saat ini (nilai awal + masuk − keluar, tidak pernah di bawah 0). Nilainya disimpan di file, jadi **tidak kembali ke nilai awal** saat engine atau pipeline di-restart. Untuk mengoreksi, ubah *Initial Occupancy* di dashboard. Nilai yang berbeda langsung jadi occupancy baru, nilai yang sama tidak mengubah apa-apa.
+## Kasus UR: gedung tiga lantai
 
----
+Dokumen User Requirement (UR) memuat kasus gedung dengan satu Site, satu Edge, dan tiga kamera. Areanya adalah Lantai 1, Lantai 2, dan Lantai 3. Sistem juga membuat "Luar" secara otomatis. Kamera pertama mengawasi pintu utama. Kamera kedua dan ketiga mengawasi tangga antarlantai.
 
-## Pengaturan Garis Penghitung
+<iframe
+  src="/diagrams/people-counting-multi-floor.html"
+  title="Kasus UR: gedung tiga lantai"
+  width="100%"
+  height="520"
+  loading="lazy"
+  style={{ border: 0, maxWidth: "100%" }}
+/>
 
-- Garis diatur per kamera. Operator mengambil satu gambar dari kamera, lalu menggambar garis dan menandai sisi "masuk" di dashboard.
-- Koordinat garis dalam piksel sesuai resolusi kamera.
-- Default global ada di `LINE_COORDS` dan `IN_SIGN` pada `.env` engine. Garis per kamera menimpa default ini.
-- Pasang garis **di lantai**, melintang di jalur orang lewat.
+Berikut perubahan occupancy dari UR.
 
----
+| Langkah | Lantai 1 | Lantai 2 | Lantai 3 | Total Site |
+|---|---:|---:|---:|---:|
+| Masuk lewat pintu utama | 1 | 0 | 0 | 1 |
+| Naik lewat tangga L1–L2 | 0 | 1 | 0 | 1 |
+| Naik lewat tangga L2–L3 | 0 | 0 | 1 | 1 |
+| Turun lewat tangga L2–L3 | 0 | 1 | 0 | 1 |
+| Turun lewat tangga L1–L2 | 1 | 0 | 0 | 1 |
+| Keluar lewat pintu utama | 0 | 0 | 0 | 0 |
 
-## Menambah Node Baru
+Orang itu tidak perlu melewati kamera pintu utama lagi saat pulang. Setiap perpindahan antararea sudah mengurangi area asal dan menambah area tujuan dalam satu kejadian. Jika lift atau tangga darurat tidak punya kamera, hitungan lantai bisa meleset. Occupancy lantai atas yang negatif memicu penanda "Perlu dikoreksi".
 
-ID yang dipakai engine harus **sama persis** dengan ID di backend, supaya data bisa dicocokkan.
+## Kasus UR: empat gerbang, dua edge
 
-| Di engine | Harus sama dengan di backend |
+Kasus lain dalam UR memakai satu Site dengan satu Area, yaitu "Area Utama". Site itu memiliki empat gerbang. Edge-01 melayani gerbang A dan B. Edge-02 melayani gerbang C dan D. Keempat kamera memakai garis Luar ↔ Area Utama.
+
+<iframe
+  src="/diagrams/people-counting-multi-gate.html"
+  title="Kasus UR: empat gerbang, dua edge"
+  width="100%"
+  height="520"
+  loading="lazy"
+  style={{ border: 0, maxWidth: "100%" }}
+/>
+
+Occupancy Site menggabungkan hitungan dari kedua Edge, karena Area dimiliki Site. Jika Edge-02 offline, kamera di bawahnya tidak menghitung dan Area ditandai "Data tidak lengkap". Ini alasan utama Area tidak disimpan di dalam Node.
+
+## Kasus nyata: kamera Mac Toko
+
+Pada 27 November 2026, sebuah node pengembangan dipasang di MacBook Air dengan nama perangkat `ravelware-mac-dev-node`. Node ini dipasangkan lewat dashboard, bukan dengan menyalin ID secara manual.
+
+| Item | Nilai |
 |---|---|
-| `MQTT_SITE_ID` | `Site.id` |
-| `MQTT_NODE_ID` | `Node.id` |
-| nama source | `Camera.id` |
+| Site | Gerbang Utama |
+| Nama node | node-01 |
+| `node_id` | `6b0902da6924440001972426` |
+| `site_id` | `6b08e6dcbe263d00017d3e16` |
+| Nama kamera | Mac Toko |
+| `camera_id` | `6b09214557213a0001d7b4eb` |
+| Sumber video | `rtsp://127.0.0.1:8554/camera1` |
+| File uji | `CCTV_FOOTAGE.mp4`, 1.270 x 720 piksel |
+| Occupancy awal | 10 orang |
+| Zona | Luar ke Area Utama |
 
-Langkahnya:
+Video uji diputar berulang dengan FFmpeg ke RTMP MediaMTX lokal:
 
-1. Di backend, buat **Node** di bawah Site yang sesuai. Isi `vpn_ip` dengan alamat node, dan `port` dengan **8000** (port engine, bukan port HLS 8888). Salin `Node.id`.
-2. Di mesin node: `git pull`, `uv sync`, salin `.env.example` ke `.env`, lalu isi `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_SITE_ID`, `MQTT_NODE_ID`, dan `MQTT_CLIENT_ID` (harus unik per node).
-3. Jalankan MediaMTX (`docker compose up -d mediamtx`) dan engine di port 8000.
-4. Di dashboard, tambah **Camera** di bawah node itu. Kamera otomatis terdaftar di engine.
-5. Start inference dari dashboard. Kamera jadi online dan video siap diputar.
+```bash
+ffmpeg -re -stream_loop -1 -i "$HOME/Downloads/CCTV_FOOTAGE.mp4" \
+  -c copy -f flv rtmp://127.0.0.1:1935/camera1
+```
 
-Node yang beda lokasi biasanya ada di belakang CGNAT, jadi pakai jaringan overlay seperti **Tailscale** supaya tiap mesin punya IP tetap yang saling terjangkau.
+MediaMTX menyajikan aliran itu sebagai RTSP pada `rtsp://127.0.0.1:8554/camera1`. URL inilah yang didaftarkan sebagai sumber kamera. Aliran RTMP dipakai untuk publish karena publisher RTSP bisa terputus setelah sekitar 10 detik akibat batas keepalive MediaMTX.
 
----
+Garis penghitung kamera ini, dalam piksel:
 
-## Tech Stack
+| Titik | Koordinat |
+|---|---|
+| `line_start` | `[589, 679]` |
+| `line_end` | `[985, 371]` |
+| `in_coords` | `[762, 441]` |
+
+Garis itu melintang di lantai. Titik `in_coords` menandai sisi masuk, yaitu Area Utama sesuai pengaturan kamera. Saat orang bergerak dari Luar ke Area Utama, anchor kakinya memotong garis dari sisi keluar ke sisi masuk. Engine menambah `count_in`. Occupancy naik dari 10 menjadi 11. Backend lalu menambah occupancy Area Utama menjadi 11.
+
+Node sempat tampil offline. Penyebabnya ada dua. Broker belum memuat ulang daftar pengguna dan ACL setelah kredensial dibuat. Container backend juga belum memiliki `MQTT_USERNAME` dan `MQTT_PASSWORD`, sehingga mencoba masuk sebagai anonymous. Setelah broker menerima SIGHUP, container backend dibuat ulang dengan kredensial `cloud` dan mulai berlangganan topik lagi. Engine juga dimuat ulang supaya memakai kredensial hasil pairing. Node lalu berstatus online.
+
+Kamera Mac Toko sudah dihapus setelah pengujian selesai. Penghapusan awalnya gagal karena baris garis penghitung masih merujuk ke kamera. Backend sekarang menghapus baris garis lebih dulu. Penghapusan kamera lalu berhasil.
+
+## Menambah node baru
+
+Gunakan pairing sebagai cara utama. Satu Site boleh punya beberapa Node. Setiap Node dipasangkan tersendiri, lalu kamera diarahkan ke Node yang melayani area atau gerbang itu.
+
+1. Siapkan `.env` engine. Isi `PAIRING_CLOUD_URL`, `PAIRING_STATE_DIR`, `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT=1884`, dan `MQTT_CLIENT_ID` yang unik. Isi `MEDIAMTX_CLOUD_RTMP_URL` bila memakai MediaMTX cloud.
+2. Jalankan engine di port 8000. Broker tidak perlu dijalankan di node.
+3. Buka halaman pairing node, lalu pilih **Mulai pairing**.
+4. Admin mengklaim kode di dashboard. Backend membuat Node dan kredensialnya.
+5. Tunggu status node berubah menjadi online di dashboard.
+6. Tambah Camera di bawah node itu. Backend mendaftarkan sumber ke engine dengan nama sama seperti `Camera.id`.
+7. Mulai inference dari dashboard. Kamera berstatus online dan video siap diputar.
+
+Untuk mode cloud, browser tidak perlu menjangkau IP node. Frontend mem-proxy HLS dari satu MediaMTX cloud melalui `MEDIAMTX_UPSTREAM`.
+
+## Teknologi yang dipakai
 
 | Teknologi | Kegunaan |
-|-----------|----------|
-| Python 3.11+, FastAPI | Engine dan backend |
-| YOLO11 (OpenVINO), ByteTrack | Deteksi dan tracking orang |
-| FFmpeg, MediaMTX | Kirim video teranotasi sebagai HLS |
-| MQTT (Mosquitto) | Kirim status dan hasil hitungan dari node ke backend |
-| Postgres, Redis | Database dan state backend |
-| React (Vite), nginx | Dashboard dan proxy video |
-| Docker Compose | MediaMTX dan broker |
+|---|---|
+| Python 3.11 dan FastAPI | Engine dan backend |
+| YOLO11 dengan OpenVINO dan ByteTrack | Deteksi dan pelacakan orang |
+| FFmpeg dan MediaMTX | Video teranotasi dan HLS |
+| MQTT dengan Mosquitto | Status dan hasil hitungan |
+| Postgres dan Redis | Data dan state backend |
+| React dengan Vite dan nginx | Dashboard dan proxy video |
+| Docker Compose | Menjalankan layanan pendukung |
 | Tailscale | Jaringan antar node dan backend |

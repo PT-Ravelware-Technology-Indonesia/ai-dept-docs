@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasus lantai bertingkat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --paper: #f3f5fb;
+      --ink: #010101;
+      --muted: #454545;
+      --soft: #636363;
+      --accent: #19398d;
+      --accent-tint: rgba(25,57,141,0.08);
+      --link: #324f9a;
+      --rule: rgba(1,1,1,0.12);
+      --rule-solid: #e3e3e3;
+      --font-sans: 'Inter', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--paper); color: var(--ink); padding: 1.5rem; }
+    .frame { max-width: 1280px; width: 100%; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 1rem; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 0; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+    .mask { fill: var(--paper); }
+    .arrow { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+    .arrow-accent { fill: none; stroke: var(--accent); stroke-width: 1.2; }
+    .arrow-dashed { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4,3; }
+    .marker-muted { fill: var(--muted); }
+    .marker-accent { fill: var(--accent); }
+    .label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em; fill: var(--soft); }
+    .node { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
+    .node-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.2; }
+    .node-name { font-family: var(--font-sans); font-size: 14px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+    .node-sub { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); text-anchor: middle; }
+    .tag-box { fill: transparent; stroke: var(--rule-solid); stroke-width: 0.8; }
+    .tag-text { font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.08em; fill: var(--soft); text-anchor: middle; }
+    .callout { font-family: var(--font-serif); font-size: 14px; font-style: italic; fill: var(--muted); }
+    .legend-line { stroke: var(--rule); stroke-width: 0.8; }
+    .legend-text { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.14em; fill: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · Diagram Design</p>
+    <h1>Kasus UR: gedung tiga lantai</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="floor-title floor-desc">
+        <title id="floor-title">Kasus UR: gedung tiga lantai</title>
+        <desc id="floor-desc">Satu orang masuk lewat pintu utama, naik sampai lantai tiga, lalu pulang. Total site berubah hanya di pintu utama.</desc>
+        <defs>
+          <marker id="floor-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-muted" points="0 0, 8 3, 0 6"/></marker>
+          <marker id="floor-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-accent" points="0 0, 8 3, 0 6"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="var(--paper)"/>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,156 V188"/>
+        <rect class="mask" x="652" y="158" width="48" height="12" rx="2"/>
+        <text class="label" x="676" y="167" text-anchor="middle">MASUK</text>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,260 V308"/>
+        <rect class="mask" x="652" y="272" width="44" height="12" rx="2"/>
+        <text class="label" x="674" y="281" text-anchor="middle">NAIK</text>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,380 V428"/>
+        <rect class="mask" x="652" y="392" width="44" height="12" rx="2"/>
+        <text class="label" x="674" y="401" text-anchor="middle">NAIK</text>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,500 V548"/>
+        <rect class="mask" x="652" y="512" width="56" height="12" rx="2"/>
+        <text class="label" x="680" y="521" text-anchor="middle">PULANG</text>
+
+        <path class="arrow-accent" marker-end="url(#floor-arrow-accent)" d="M820,228 H868 Q884,228 884,244 V332 Q884,348 900,348"/>
+        <rect class="mask" x="824" y="256" width="72" height="12" rx="2"/>
+        <text class="label" x="860" y="265" text-anchor="middle">+1 SITE</text>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M820,348 H892"/>
+        <rect class="mask" x="828" y="318" width="52" height="12" rx="2"/>
+        <text class="label" x="854" y="327" text-anchor="middle">TETAP</text>
+
+        <path class="arrow" marker-end="url(#floor-arrow)" d="M820,468 H988 Q1004,468 1004,452 V412 Q1004,404 996,404 H988"/>
+        <rect class="mask" x="860" y="438" width="52" height="12" rx="2"/>
+        <text class="label" x="886" y="447" text-anchor="middle">TETAP</text>
+
+        <path class="arrow-dashed" marker-end="url(#floor-arrow)" d="M460,468 H428 Q412,468 412,452 V364 Q412,348 428,348 H452"/>
+        <rect class="mask" x="348" y="392" width="60" height="12" rx="2"/>
+        <text class="label" x="378" y="401" text-anchor="middle">TURUN</text>
+
+        <path class="arrow-dashed" marker-end="url(#floor-arrow)" d="M460,348 H396 Q380,348 380,332 V244 Q380,228 396,228 H452"/>
+        <rect class="mask" x="332" y="272" width="60" height="12" rx="2"/>
+        <text class="label" x="362" y="281" text-anchor="middle">TURUN</text>
+
+        <rect class="node" x="460" y="100" width="360" height="56" rx="20"/>
+        <text class="node-name" x="640" y="134">Orang masuk</text>
+        <text class="node-sub" x="640" y="150">dari Luar</text>
+
+        <rect class="node" x="460" y="196" width="360" height="64" rx="6"/>
+        <rect class="tag-box" x="468" y="202" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="490" y="211">GATE</text>
+        <text class="node-name" x="640" y="227">Pintu utama</text>
+        <text class="node-sub" x="640" y="244">Luar ke Lantai 1</text>
+
+        <rect class="node" x="460" y="308" width="360" height="64" rx="6"/>
+        <rect class="tag-box" x="468" y="314" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="490" y="323">STAIR</text>
+        <text class="node-name" x="640" y="339">Tangga L1–L2</text>
+        <text class="node-sub" x="640" y="356">L1 −1 · L2 +1</text>
+
+        <rect class="node" x="460" y="428" width="360" height="64" rx="6"/>
+        <rect class="tag-box" x="468" y="434" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="490" y="443">STAIR</text>
+        <text class="node-name" x="640" y="459">Tangga L2–L3</text>
+        <text class="node-sub" x="640" y="476">L2 −1 · L3 +1</text>
+
+        <rect class="node" x="460" y="548" width="360" height="56" rx="20"/>
+        <text class="node-name" x="640" y="582">Pulang</text>
+        <text class="node-sub" x="640" y="598">turun lalu keluar</text>
+
+        <rect class="node-accent" x="900" y="308" width="244" height="96" rx="6"/>
+        <rect class="tag-box" x="908" y="314" width="44" height="12" rx="2"/>
+        <text class="tag-text" x="930" y="323">STATE</text>
+        <text class="node-name" x="1022" y="352">Total site</text>
+        <text class="node-sub" x="1022" y="370">L1 + L2 + L3</text>
+        <text class="node-sub" x="1022" y="388">1 saat pindah lantai</text>
+
+        <text class="callout" x="900" y="566">Pindah lantai memindahkan hitungan, bukan menambah total.</text>
+
+        <line class="legend-line" x1="30" y1="624" x2="1250" y2="624"/>
+        <text class="legend-text" x="30" y="644">LEGENDA</text>
+        <text class="legend-text" x="120" y="644">Naik</text>
+        <line class="arrow" x1="180" y1="640" x2="228" y2="640" marker-end="url(#floor-arrow)"/>
+        <text class="legend-text" x="260" y="644">Turun</text>
+        <line class="arrow-dashed" x1="326" y1="640" x2="374" y2="640" marker-end="url(#floor-arrow)"/>
+        <text class="legend-text" x="406" y="644">Perubahan total site</text>
+        <line class="arrow-accent" x1="554" y1="640" x2="602" y2="640" marker-end="url(#floor-arrow-accent)"/>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
