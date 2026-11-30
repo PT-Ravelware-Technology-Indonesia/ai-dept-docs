@@ -2,6 +2,9 @@
 title: People Counting
 ---
 
+export const getAssetUrl = (path) =>
+  `${(import.meta.env.BASE_URL ?? "/").replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
+
 | | |
 |---|---|
 | Repo engine | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/people-traffic-ai-engine">people-traffic-ai-engine</Link> |
@@ -42,7 +45,7 @@ Manfaat utamanya:
 | Dashboard | `site-monitoring/frontend` | Antarmuka bagi operator |
 
 <iframe
-  src="/diagrams/people-counting-architecture.html"
+  src={getAssetUrl("/diagrams/people-counting-architecture.html")}
   title="Arsitektur people counting"
   width="100%"
   height="520"
@@ -118,17 +121,52 @@ Tampilan pada video:
 
 Occupancy adalah jumlah orang di dalam area pada saat ini. Engine menyimpan nilainya per sumber di `data/occupancy.json`. Nilai awal berasal dari *Initial Occupancy* di dashboard.
 
-Aturannya sederhana:
+Nilai di engine tidak pernah lebih rendah dari 0. Aturan lainnya:
 
 - crossing masuk menambah occupancy 1.
 - crossing keluar mengurangi occupancy 1.
-- occupancy tidak pernah lebih rendah dari 0.
 - mengubah *Initial Occupancy* ke nilai yang berbeda langsung menetapkan occupancy baru. Nilai yang sama tidak mengubah apa pun.
 - occupancy tetap tersimpan saat pipeline atau engine di-restart.
 
-Zona memberi nama pada sisi garis. Di pengaturan kamera, `zone_from` diisi "Luar" dan `zone_to` diisi "Area Utama". Saat orang masuk, backend mengurangi 1 dari zona asal dan menambah 1 ke zona tujuan. Zona "Luar" adalah zona sistem, jadi occupancy-nya tidak dihitung. Yang berubah adalah occupancy "Area Utama". Saat orang keluar, arah zona dibalik.
+### Area sistem dan area biasa
 
-Aturan yang sama dipakai untuk tangga, lift, dan koridor. Garis antararea memindahkan 1 orang dari area asal ke area tujuan. Total Site tetap, karena orang itu masih berada di Site yang sama. Garis Luar ↔ Area mengubah total Site.
+Setiap Area punya kolom `is_system`. Nilai awalnya `false`. Saat Site dibuat, backend menetapkan `true` hanya untuk area "Luar". Bagian yang menjalankannya adalah `site_router.py`, yang memanggil `area_service.seed_areas`.
+
+Jadi setiap Site punya tepat satu area dengan `is_system=true`, yaitu "Luar". Area lain bernilai `false`, termasuk Area Utama, Lantai 1, Lantai 2, dan VIP. Satu area "Luar" dipakai bersama oleh semua gate dan kamera di Site itu.
+
+Kolom `is_system` menentukan apakah area ikut dihitung di total Site. Kolom ini tidak menentukan arah. Arah berasal dari sisi IN yang dipilih admin saat menggambar garis. `zone_from` adalah sisi OUT, sedangkan `zone_to` adalah sisi IN.
+
+### Aturan crossing
+
+Aturan ini memakai nilai `is_system` dari pasangan zona pada garis.
+
+| Nilai `is_system` | Arti | Yang berubah | Total Site |
+|---|---|---|---|
+| `true → false` | Masuk ke area | Area `false` bertambah 1. "Luar" dilewati. | Bertambah 1 |
+| `false → true` | Keluar dari area | Area `false` berkurang 1. "Luar" dilewati. | Berkurang 1 |
+| `false → false` | Pindah antararea, misalnya naik lantai | Area asal berkurang 1. Area tujuan bertambah 1. | Tetap |
+| `true → true` | Tidak melewati area | Tidak ada | Tetap |
+
+Total Site adalah jumlah occupancy dari semua area dengan `is_system=false`. Total ini bukan penjumlahan counter IN dan OUT mentah.
+
+### Satu kamera, satu garis
+
+Satu kamera hanya punya satu garis penghitung. Skenario tidak dikenali sebagai "tipe site". Yang membedakan toko satu pintu, toko multigate, dan gedung multifloor hanyalah pasangan zona pada garis kamera.
+
+Contoh pasangan zona:
+
+- Satu gate: "Luar" ↔ "Area Utama".
+- Multigate: beberapa kamera memakai "Luar" ↔ "Area Utama". Kamera juga boleh mengarah ke area yang berbeda.
+- Multifloor: "Luar" ↔ "L1", "L1" ↔ "L2", dan "L2" ↔ "L3". Naik lantai memakai aturan `false → false`, sehingga total Site tetap.
+
+### Batasan model
+
+Model ini mengasumsikan setiap jalur fisik punya kamera dan garis. Lift atau tangga darurat tanpa kamera tidak terdeteksi otomatis. Gejalanya antara lain:
+
+- occupancy area bisa negatif dan ditandai "Perlu dikoreksi"
+- area ditandai "Data tidak lengkap" saat kamera atau node offline
+
+Kode tidak menandai jalur yang terlewat. Kode hanya menampilkan gejalanya.
 
 ## Pengiriman data
 
@@ -150,7 +188,7 @@ Backend menandai node offline ketika status offline diterima. Semua kamera di ba
 Dokumen User Requirement (UR) memuat kasus gedung dengan satu Site, satu Edge, dan tiga kamera. Areanya adalah Lantai 1, Lantai 2, dan Lantai 3. Sistem juga membuat "Luar" secara otomatis. Kamera pertama mengawasi pintu utama. Kamera kedua dan ketiga mengawasi tangga antarlantai.
 
 <iframe
-  src="/diagrams/people-counting-multi-floor.html"
+  src={getAssetUrl("/diagrams/people-counting-multi-floor.html")}
   title="Kasus UR: gedung tiga lantai"
   width="100%"
   height="520"
@@ -176,7 +214,7 @@ Orang itu tidak perlu melewati kamera pintu utama lagi saat pulang. Setiap perpi
 Kasus lain dalam UR memakai satu Site dengan satu Area, yaitu "Area Utama". Site itu memiliki empat gerbang. Edge-01 melayani gerbang A dan B. Edge-02 melayani gerbang C dan D. Keempat kamera memakai garis Luar ↔ Area Utama.
 
 <iframe
-  src="/diagrams/people-counting-multi-gate.html"
+  src={getAssetUrl("/diagrams/people-counting-multi-gate.html")}
   title="Kasus UR: empat gerbang, dua edge"
   width="100%"
   height="520"
