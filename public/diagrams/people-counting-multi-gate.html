@@ -3,153 +3,574 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kasus UR: empat gerbang</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <title>Kasus UR: Empat Gerbang Dua Edge</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --paper: #f3f5fb;
-      --ink: #010101;
-      --muted: #454545;
-      --soft: #636363;
+      --paper: #f4f6fb;
+      --paper-card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --soft: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
       --accent: #19398d;
-      --accent-tint: rgba(25,57,141,0.08);
-      --rule: rgba(1,1,1,0.12);
-      --rule-solid: #e3e3e3;
-      --font-sans: 'Inter', system-ui, sans-serif;
-      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --accent-tint: rgba(25, 57, 141, 0.08);
+      
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --emerald-border: #6ee7b7;
+      
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fcd34d;
+
+      --rose: #e11d48;
+      --rose-bg: #fff1f2;
+      --rose-border: #fecdd3;
+
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
       --font-mono: 'Geist Mono', ui-monospace, monospace;
     }
-    body { font-family: var(--font-sans); background: var(--paper); color: var(--ink); padding: 1.5rem; }
-    .frame { max-width: 1280px; width: 100%; margin: 0 auto; }
-    .eyebrow { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
-    h1 { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 1rem; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-    svg { width: 100%; min-width: 0; display: block; }
-    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
-    .zone { fill: rgba(1,1,1,0.02); stroke: var(--rule); stroke-width: 0.8; }
-    .zone-label { font-family: var(--font-mono); font-size: 7px; font-weight: 500; letter-spacing: 0.14em; fill: var(--soft); }
-    .mask { fill: var(--paper); }
-    .arrow { fill: none; stroke: var(--muted); stroke-width: 1.2; }
-    .arrow-accent { fill: none; stroke: var(--accent); stroke-width: 1.2; }
-    .marker-muted { fill: var(--muted); }
-    .marker-accent { fill: var(--accent); }
-    .label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em; fill: var(--soft); }
-    .node { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
-    .node-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.2; }
-    .node-store { fill: rgba(1,1,1,0.05); stroke: var(--muted); stroke-width: 1; }
-    .node-input { fill: rgba(69,69,69,0.10); stroke: var(--soft); stroke-width: 1; }
-    .node-name { font-family: var(--font-sans); font-size: 14px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
-    .node-sub { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); text-anchor: middle; }
-    .tag-box { fill: transparent; stroke: var(--rule-solid); stroke-width: 0.8; }
-    .tag-text { font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.08em; fill: var(--soft); text-anchor: middle; }
-    .callout { font-family: var(--font-serif); font-size: 14px; font-style: italic; fill: var(--muted); }
-    .legend-line { stroke: var(--rule); stroke-width: 0.8; }
-    .legend-text { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.14em; fill: var(--muted); }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 1.25rem;
+      line-height: 1.5;
+    }
+
+    .frame {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 1.75rem;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+
+    /* Stepper Toolbar */
+    .timeline-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .t-btn {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--paper-card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .t-btn:hover {
+      background: #f8fafc;
+      color: var(--ink);
+    }
+
+    .t-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .t-btn.danger-step.active {
+      background: var(--rose);
+      border-color: var(--rose);
+    }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1rem;
+    }
+    @media (max-width: 900px) {
+      .layout-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--paper-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      padding: 1.25rem;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Node & Gate Styles */
+    .gate-node {
+      fill: #ffffff;
+      stroke: var(--border-strong);
+      stroke-width: 1.2;
+      transition: all 0.25s ease;
+    }
+    .gate-node.event-in {
+      stroke: var(--emerald);
+      stroke-width: 2;
+      fill: var(--emerald-bg);
+    }
+    .gate-node.event-out {
+      stroke: var(--amber);
+      stroke-width: 2;
+      fill: var(--amber-bg);
+    }
+    .gate-node.offline {
+      stroke: var(--rose);
+      stroke-dasharray: 4,3;
+      fill: #fff5f5;
+      opacity: 0.6;
+    }
+
+    .edge-container {
+      fill: #f8fafc;
+      stroke: var(--border);
+      stroke-width: 1.5;
+    }
+    .edge-offline {
+      stroke: var(--rose-border);
+      fill: var(--rose-bg);
+    }
+
+    .site-area-box {
+      fill: rgba(25, 57, 141, 0.04);
+      stroke: var(--accent);
+      stroke-width: 2;
+    }
+
+    /* Live Panel */
+    .state-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .edge-status-card {
+      padding: 0.65rem;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      margin-bottom: 0.5rem;
+    }
+    .edge-status-card.down {
+      background: var(--rose-bg);
+      border-color: var(--rose-border);
+    }
+
+    .edge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .badge-online { background: #dcfce7; color: #166534; }
+    .badge-offline { background: #fee2e2; color: #991b1b; }
+
+    .edge-details {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+
+    .site-stat-card {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .site-stat-card.warning-mode {
+      background: #4c0519;
+      border: 1px solid #e11d48;
+    }
+
+    .area-label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+    .area-val {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 700;
+      color: #38bdf8;
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+    .warning-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: #f43f5e;
+      color: #ffffff;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-top: 0.5rem;
+      display: inline-block;
+    }
+
+    .narrative-box {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border-strong);
+      font-size: 0.8rem;
+      color: var(--ink);
+    }
+    .narrative-box strong {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-family: var(--font-mono);
+    }
   </style>
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow">Architecture · Diagram Design</p>
-    <h1>Kasus UR: empat gerbang, dua edge</h1>
-    <div class="diagram-container">
-      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="gate-title gate-desc">
-        <title id="gate-title">Kasus UR: empat gerbang, dua edge</title>
-        <desc id="gate-desc">Empat kamera gerbang dibagi ke dua perangkat edge, lalu hitungannya digabung ke satu area milik site.</desc>
-        <defs>
-          <marker id="gate-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-muted" points="0 0, 8 3, 0 6"/></marker>
-          <marker id="gate-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-accent" points="0 0, 8 3, 0 6"/></marker>
-        </defs>
-        <rect width="100%" height="100%" fill="var(--paper)"/>
+    <div class="header">
+      <div>
+        <div class="eyebrow">UR Scenario · Distributed Multigate</div>
+        <h1>Kasus 4 Gerbang, 2 Edge: Okupansi Paralel & Failover</h1>
+      </div>
+      <div class="timeline-nav">
+        <button class="t-btn active" data-time="0">T0: Awal</button>
+        <button class="t-btn" data-time="1">T1: Gerbang A Masuk (+2)</button>
+        <button class="t-btn" data-time="2">T2: Gerbang C & B Simultan</button>
+        <button class="t-btn danger-step" data-time="3">T3: Edge-02 Offline ⚠️</button>
+      </div>
+    </div>
 
-        <rect class="zone" x="700" y="220" width="560" height="260" rx="8"/>
-        <rect class="mask" x="712" y="224" width="232" height="14" rx="2"/>
-        <text class="zone-label" x="828" y="234" text-anchor="middle">SITE A · AREA DIMILIKI SITE</text>
+    <div class="layout-grid">
+      <!-- Section A: Distributed Site SVG Diagram -->
+      <div class="card">
+        <svg viewBox="0 0 680 430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow-green" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+              <polygon fill="var(--emerald)" points="0 0, 6 2.5, 0 5"/>
+            </marker>
+            <marker id="arrow-amber" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+              <polygon fill="var(--amber)" points="0 0, 6 2.5, 0 5"/>
+            </marker>
+            <marker id="arrow-blue" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+              <polygon fill="var(--accent)" points="0 0, 6 2.5, 0 5"/>
+            </marker>
+          </defs>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,148 H344 Q360,148 360,164 V212 Q360,228 376,228 H380"/>
-        <rect class="mask" x="292" y="128" width="40" height="12" rx="2"/>
-        <text class="label" x="312" y="137" text-anchor="middle">RTSP</text>
+          <!-- SITE BOUNDARY -->
+          <rect class="site-area-box" x="20" y="20" width="640" height="390" rx="10"/>
+          <rect x="35" y="32" width="160" height="20" rx="4" fill="var(--accent)"/>
+          <text x="115" y="46" font-family="var(--font-mono)" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">SITE: GERBANG UTAMA</text>
+          <text x="500" y="46" font-family="var(--font-mono)" font-size="11" font-weight="600" fill="var(--accent)">AREA UTAMA (is_system=false)</text>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,268 H344 Q360,268 360,252 V216 Q360,204 376,204 H380"/>
+          <!-- LEFT CLUSTER: EDGE-01 (GERBANG A & B) -->
+          <rect id="edge-01-box" class="edge-container" x="40" y="75" width="280" height="225" rx="8"/>
+          <text x="55" y="98" font-family="var(--font-sans)" font-weight="700" font-size="13" fill="var(--ink)">Edge-01 (Sisi Barat)</text>
+          <text x="55" y="113" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">node_id: 6b0902da69... · Online</text>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,388 H344 Q360,388 360,404 V448 Q360,460 376,460 H380"/>
-        <rect class="mask" x="292" y="368" width="40" height="12" rx="2"/>
-        <text class="label" x="312" y="377" text-anchor="middle">RTSP</text>
+          <!-- Gate A Node -->
+          <rect id="gate-a" class="gate-node" x="55" y="125" width="250" height="64" rx="6"/>
+          <text x="70" y="148" font-family="var(--font-sans)" font-weight="600" font-size="12" fill="var(--ink)">Gerbang A (Kamera 1)</text>
+          <text x="70" y="165" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">Garis: Luar ↔ Area Utama</text>
+          <text id="count-a" x="290" y="152" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)" text-anchor="end">IN: 0</text>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M260,508 H344 Q360,508 360,492 V476 Q360,464 376,464 H380"/>
+          <!-- Gate B Node -->
+          <rect id="gate-b" class="gate-node" x="55" y="200" width="250" height="64" rx="6"/>
+          <text x="70" y="223" font-family="var(--font-sans)" font-weight="600" font-size="12" fill="var(--ink)">Gerbang B (Kamera 2)</text>
+          <text x="70" y="240" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">Garis: Luar ↔ Area Utama</text>
+          <text id="count-b" x="290" y="227" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--amber)" text-anchor="end">OUT: 0</text>
 
-        <path class="arrow-accent" marker-end="url(#gate-arrow-accent)" d="M580,212 H620 Q636,212 636,228 V304 Q636,320 652,320 H732"/>
-        <rect class="mask" x="640" y="260" width="80" height="12" rx="2"/>
-        <text class="label" x="680" y="269" text-anchor="middle">OKUPANSI</text>
+          <!-- RIGHT CLUSTER: EDGE-02 (GERBANG C & D) -->
+          <rect id="edge-02-box" class="edge-container" x="360" y="75" width="280" height="225" rx="8"/>
+          <text id="edge-02-title" x="375" y="98" font-family="var(--font-sans)" font-weight="700" font-size="13" fill="var(--ink)">Edge-02 (Sisi Timur)</text>
+          <text id="edge-02-sub" x="375" y="113" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">node_id: 7c1214eb88... · Online</text>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M580,452 H636 Q652,452 652,436 V368 Q652,352 668,352 H732"/>
-        <rect class="mask" x="656" y="396" width="80" height="12" rx="2"/>
-        <text class="label" x="696" y="405" text-anchor="middle">OKUPANSI</text>
+          <!-- Gate C Node -->
+          <rect id="gate-c" class="gate-node" x="375" y="125" width="250" height="64" rx="6"/>
+          <text id="gate-c-title" x="390" y="148" font-family="var(--font-sans)" font-weight="600" font-size="12" fill="var(--ink)">Gerbang C (Kamera 3)</text>
+          <text x="390" y="165" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">Garis: Luar ↔ Area Utama</text>
+          <text id="count-c" x="610" y="152" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--emerald)" text-anchor="end">IN: 0</text>
 
-        <path class="arrow" marker-end="url(#gate-arrow)" d="M960,328 H1032"/>
-        <rect class="mask" x="968" y="296" width="52" height="12" rx="2"/>
-        <text class="label" x="994" y="305" text-anchor="middle">SITE</text>
+          <!-- Gate D Node -->
+          <rect id="gate-d" class="gate-node" x="375" y="200" width="250" height="64" rx="6"/>
+          <text id="gate-d-title" x="390" y="223" font-family="var(--font-sans)" font-weight="600" font-size="12" fill="var(--ink)">Gerbang D (Kamera 4)</text>
+          <text x="390" y="240" font-family="var(--font-mono)" font-size="9" fill="var(--muted)">Garis: Luar ↔ Area Utama</text>
+          <text id="count-d" x="610" y="227" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--muted)" text-anchor="end">IN: 0</text>
 
-        <rect class="node-input" x="60" y="120" width="200" height="56" rx="6"/>
-        <rect class="tag-box" x="68" y="126" width="28" height="12" rx="2"/>
-        <text class="tag-text" x="82" y="135">CAM</text>
-        <text class="node-name" x="160" y="146">Gerbang A</text>
-        <text class="node-sub" x="160" y="162">Luar ↔ Area Utama</text>
+          <!-- Cloud Aggregation Hub Box -->
+          <rect x="180" y="320" width="320" height="70" rx="8" fill="#ffffff" stroke="var(--ink)" stroke-width="1.5"/>
+          <text x="340" y="344" font-family="var(--font-sans)" font-weight="700" font-size="13" fill="var(--ink)" text-anchor="middle">Cloud Backend Aggregator</text>
+          <text x="340" y="362" font-family="var(--font-mono)" font-size="10" fill="var(--muted)" text-anchor="middle">MQTT Topic: DATA/{site}/{node}/{camera}</text>
+          <text x="340" y="377" font-family="var(--font-mono)" font-size="9" fill="var(--accent)" text-anchor="middle">Menjumlahkan event dari kedua edge ke Area Utama</text>
 
-        <rect class="node-input" x="60" y="240" width="200" height="56" rx="6"/>
-        <rect class="tag-box" x="68" y="246" width="28" height="12" rx="2"/>
-        <text class="tag-text" x="82" y="255">CAM</text>
-        <text class="node-name" x="160" y="266">Gerbang B</text>
-        <text class="node-sub" x="160" y="282">Luar ↔ Area Utama</text>
+          <!-- Lines from edges to cloud hub -->
+          <path id="line-edge-1" d="M 180 300 L 240 320" stroke="var(--border-strong)" stroke-width="2" fill="none"/>
+          <path id="line-edge-2" d="M 500 300 L 440 320" stroke="var(--border-strong)" stroke-width="2" fill="none"/>
+        </svg>
+      </div>
 
-        <rect class="node-input" x="60" y="360" width="200" height="56" rx="6"/>
-        <rect class="tag-box" x="68" y="366" width="28" height="12" rx="2"/>
-        <text class="tag-text" x="82" y="375">CAM</text>
-        <text class="node-name" x="160" y="386">Gerbang C</text>
-        <text class="node-sub" x="160" y="402">Luar ↔ Area Utama</text>
+      <!-- Section B: Live Aggregation Stats Panel -->
+      <div class="card">
+        <div class="state-title">Monitoring Perangkat Edge</div>
 
-        <rect class="node-input" x="60" y="480" width="200" height="56" rx="6"/>
-        <rect class="tag-box" x="68" y="486" width="28" height="12" rx="2"/>
-        <text class="tag-text" x="82" y="495">CAM</text>
-        <text class="node-name" x="160" y="506">Gerbang D</text>
-        <text class="node-sub" x="160" y="522">Luar ↔ Area Utama</text>
+        <div class="edge-status-card" id="card-edge-1">
+          <div class="edge-header">
+            <span>Edge-01 (Barat)</span>
+            <span class="badge badge-online" id="badge-edge-1">Online</span>
+          </div>
+          <div class="edge-details" id="stat-edge-1">Gerbang A: 0 IN · Gerbang B: 0 OUT</div>
+        </div>
 
-        <rect class="node" x="380" y="180" width="200" height="64" rx="6"/>
-        <rect class="tag-box" x="388" y="186" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="410" y="195">EDGE</text>
-        <text class="node-name" x="480" y="211">Edge-01</text>
-        <text class="node-sub" x="480" y="227">gerbang A dan B</text>
+        <div class="edge-status-card" id="card-edge-2">
+          <div class="edge-header">
+            <span>Edge-02 (Timur)</span>
+            <span class="badge badge-online" id="badge-edge-2">Online</span>
+          </div>
+          <div class="edge-details" id="stat-edge-2">Gerbang C: 0 IN · Gerbang D: 0 IN</div>
+        </div>
 
-        <rect class="node" x="380" y="420" width="200" height="64" rx="6"/>
-        <rect class="tag-box" x="388" y="426" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="410" y="435">EDGE</text>
-        <text class="node-name" x="480" y="451">Edge-02</text>
-        <text class="node-sub" x="480" y="467">gerbang C dan D</text>
+        <div class="site-stat-card" id="site-card">
+          <div class="area-label">OKUPANSI AREA UTAMA (SITE A)</div>
+          <div class="area-val">
+            <span id="site-occupancy">0</span>
+            <span style="font-size: 0.9rem; font-weight: 500; color: #94a3b8;">orang</span>
+          </div>
+          <div id="warning-container" style="display: none;">
+            <span class="warning-badge">⚠️ DATA TIDAK LENGKAP</span>
+          </div>
+        </div>
 
-        <rect class="node-accent" x="740" y="280" width="220" height="96" rx="6"/>
-        <rect class="tag-box" x="748" y="286" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="770" y="295">AREA</text>
-        <text class="node-name" x="850" y="328">Area Utama</text>
-        <text class="node-sub" x="850" y="346">milik Site A</text>
-        <text class="node-sub" x="850" y="364">gabungan 4 gerbang</text>
-
-        <rect class="node-store" x="1040" y="280" width="180" height="96" rx="6"/>
-        <rect class="tag-box" x="1048" y="286" width="36" height="12" rx="2"/>
-        <text class="tag-text" x="1066" y="295">SITE</text>
-        <text class="node-name" x="1130" y="328">Total site</text>
-        <text class="node-sub" x="1130" y="346">jumlah area</text>
-        <text class="node-sub" x="1130" y="364">tanpa Luar</text>
-
-        <text class="callout" x="744" y="520">Jika Edge-02 offline, area ditandai data tidak lengkap.</text>
-
-        <line class="legend-line" x1="30" y1="624" x2="1250" y2="624"/>
-        <text class="legend-text" x="30" y="644">LEGENDA</text>
-        <text class="legend-text" x="120" y="644">Video dan hitungan</text>
-        <line class="arrow" x1="270" y1="640" x2="318" y2="640" marker-end="url(#gate-arrow)"/>
-        <text class="legend-text" x="350" y="644">Gabungan ke area site</text>
-        <line class="arrow-accent" x1="540" y1="640" x2="588" y2="640" marker-end="url(#gate-arrow-accent)"/>
-      </svg>
+        <div class="narrative-box">
+          <strong id="narrative-title">T0: KONDISI AWAL</strong>
+          <span id="narrative-desc">Semua 4 gerbang siap. Kedua node edge online. Total okupansi di Area Utama adalah 0.</span>
+        </div>
+      </div>
     </div>
   </div>
+
+  <script>
+    const timelines = [
+      {
+        t: 0,
+        edge1Online: true,
+        edge2Online: true,
+        gateAState: '',
+        gateBState: '',
+        gateCState: '',
+        gateDState: '',
+        countA: 'IN: 0',
+        countB: 'OUT: 0',
+        countC: 'IN: 0',
+        countD: 'IN: 0',
+        statEdge1: 'Gerbang A: 0 IN · Gerbang B: 0 OUT',
+        statEdge2: 'Gerbang C: 0 IN · Gerbang D: 0 IN',
+        occupancy: 0,
+        warning: false,
+        title: 'T0: SEMUA GERBANG SIAP',
+        desc: 'Kedua Edge online. Luar (is_system=true) ↔ Area Utama (is_system=false). Belum ada orang masuk.'
+      },
+      {
+        t: 1,
+        edge1Online: true,
+        edge2Online: true,
+        gateAState: 'event-in',
+        gateBState: '',
+        gateCState: '',
+        gateDState: '',
+        countA: 'IN: +2',
+        countB: 'OUT: 0',
+        countC: 'IN: 0',
+        countD: 'IN: 0',
+        statEdge1: 'Gerbang A: +2 IN · Gerbang B: 0 OUT',
+        statEdge2: 'Gerbang C: 0 IN · Gerbang D: 0 IN',
+        occupancy: 2,
+        warning: false,
+        title: 'T1: GERBANG A MENDETEKSI 2 ORANG MASUK',
+        desc: 'Edge-01 mengirim MQTT: DATA/site/edge-01/cam-1 (in=2). Backend menambah okupansi Area Utama dari 0 menjadi 2. Total Site = 2.'
+      },
+      {
+        t: 2,
+        edge1Online: true,
+        edge2Online: true,
+        gateAState: '',
+        gateBState: 'event-out',
+        gateCState: 'event-in',
+        gateDState: '',
+        countA: 'IN: 2',
+        countB: 'OUT: +1',
+        countC: 'IN: +1',
+        countD: 'IN: 0',
+        statEdge1: 'Gerbang A: 2 IN · Gerbang B: 1 OUT',
+        statEdge2: 'Gerbang C: 1 IN · Gerbang D: 0 IN',
+        occupancy: 2,
+        warning: false,
+        title: 'T2: KEJADIAN SIMULTAN (MULTI-NODE)',
+        desc: 'Gerbang C (Edge-02) ada 1 orang masuk (+1), bersamaan Gerbang B (Edge-01) ada 1 orang keluar (-1). Backend mengagregasi: 2 + 1 - 1 = 2 orang.'
+      },
+      {
+        t: 3,
+        edge1Online: true,
+        edge2Online: false,
+        gateAState: '',
+        gateBState: '',
+        gateCState: 'offline',
+        gateDState: 'offline',
+        countA: 'IN: 2',
+        countB: 'OUT: 1',
+        countC: 'OFFLINE',
+        countD: 'OFFLINE',
+        statEdge1: 'Gerbang A: 2 IN · Gerbang B: 1 OUT (Normal)',
+        statEdge2: 'OFFLINE (Putus koneksi / Mati)',
+        occupancy: 2,
+        warning: true,
+        title: 'T3: FAILOVER - EDGE-02 OFFLINE',
+        desc: 'Edge-02 mati lampu. Backend mendeteksi status offline. Area ditandai "DATA TIDAK LENGKAP" karena Gerbang C & D tidak terpantau. Angka 2 tetap dipertahankan, tidak direset ke 0.'
+      }
+    ];
+
+    const tBtns = document.querySelectorAll('.t-btn');
+    const gateA = document.getElementById('gate-a');
+    const gateB = document.getElementById('gate-b');
+    const gateC = document.getElementById('gate-c');
+    const gateD = document.getElementById('gate-d');
+
+    const countA = document.getElementById('count-a');
+    const countB = document.getElementById('count-b');
+    const countC = document.getElementById('count-c');
+    const countD = document.getElementById('count-d');
+
+    const edge2Box = document.getElementById('edge-02-box');
+    const edge2Title = document.getElementById('edge-02-title');
+    const edge2Sub = document.getElementById('edge-02-sub');
+
+    const cardEdge2 = document.getElementById('card-edge-2');
+    const badgeEdge2 = document.getElementById('badge-edge-2');
+
+    const statEdge1 = document.getElementById('stat-edge-1');
+    const statEdge2 = document.getElementById('stat-edge-2');
+
+    const siteOccupancy = document.getElementById('site-occupancy');
+    const siteCard = document.getElementById('site-card');
+    const warningContainer = document.getElementById('warning-container');
+
+    const narrativeTitle = document.getElementById('narrative-title');
+    const narrativeDesc = document.getElementById('narrative-desc');
+
+    function renderTime(t) {
+      const data = timelines[t];
+
+      tBtns.forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === t);
+      });
+
+      // Gate states
+      [gateA, gateB, gateC, gateD].forEach(g => g.className.baseVal = 'gate-node');
+      if (data.gateAState) gateA.classList.add(data.gateAState);
+      if (data.gateBState) gateB.classList.add(data.gateBState);
+      if (data.gateCState) gateC.classList.add(data.gateCState);
+      if (data.gateDState) gateD.classList.add(data.gateDState);
+
+      countA.textContent = data.countA;
+      countB.textContent = data.countB;
+      countC.textContent = data.countC;
+      countD.textContent = data.countD;
+
+      statEdge1.textContent = data.statEdge1;
+      statEdge2.textContent = data.statEdge2;
+
+      // Edge-02 offline effect
+      if (!data.edge2Online) {
+        edge2Box.classList.add('edge-offline');
+        edge2Title.textContent = 'Edge-02 (OFFLINE)';
+        edge2Title.setAttribute('fill', 'var(--rose)');
+        edge2Sub.textContent = 'Terputus dari MQTT broker';
+        cardEdge2.classList.add('down');
+        badgeEdge2.className = 'badge badge-offline';
+        badgeEdge2.textContent = 'Offline';
+      } else {
+        edge2Box.classList.remove('edge-offline');
+        edge2Title.textContent = 'Edge-02 (Sisi Timur)';
+        edge2Title.setAttribute('fill', 'var(--ink)');
+        edge2Sub.textContent = 'node_id: 7c1214eb88... · Online';
+        cardEdge2.classList.remove('down');
+        badgeEdge2.className = 'badge badge-online';
+        badgeEdge2.textContent = 'Online';
+      }
+
+      // Site Occupancy & Warning
+      siteOccupancy.textContent = data.occupancy;
+      if (data.warning) {
+        siteCard.classList.add('warning-mode');
+        warningContainer.style.display = 'block';
+      } else {
+        siteCard.classList.remove('warning-mode');
+        warningContainer.style.display = 'none';
+      }
+
+      narrativeTitle.textContent = data.title;
+      narrativeDesc.textContent = data.desc;
+    }
+
+    tBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        renderTime(parseInt(btn.getAttribute('data-time')));
+      });
+    });
+
+    renderTime(0);
+  </script>
 </body>
 </html>

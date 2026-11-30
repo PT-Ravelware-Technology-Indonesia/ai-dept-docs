@@ -3,144 +3,576 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kasus lantai bertingkat</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <title>Kasus UR: Gedung Tiga Lantai</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --paper: #f3f5fb;
-      --ink: #010101;
-      --muted: #454545;
-      --soft: #636363;
+      --paper: #f4f6fb;
+      --paper-card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --soft: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
       --accent: #19398d;
-      --accent-tint: rgba(25,57,141,0.08);
-      --link: #324f9a;
-      --rule: rgba(1,1,1,0.12);
-      --rule-solid: #e3e3e3;
-      --font-sans: 'Inter', system-ui, sans-serif;
-      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --accent-tint: rgba(25, 57, 141, 0.08);
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
       --font-mono: 'Geist Mono', ui-monospace, monospace;
     }
-    body { font-family: var(--font-sans); background: var(--paper); color: var(--ink); padding: 1.5rem; }
-    .frame { max-width: 1280px; width: 100%; margin: 0 auto; }
-    .eyebrow { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
-    h1 { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 1rem; }
-    .diagram-container { width: 100%; overflow-x: auto; }
-    svg { width: 100%; min-width: 0; display: block; }
-    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
-    .mask { fill: var(--paper); }
-    .arrow { fill: none; stroke: var(--muted); stroke-width: 1.2; }
-    .arrow-accent { fill: none; stroke: var(--accent); stroke-width: 1.2; }
-    .arrow-dashed { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4,3; }
-    .marker-muted { fill: var(--muted); }
-    .marker-accent { fill: var(--accent); }
-    .label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.06em; fill: var(--soft); }
-    .node { fill: var(--paper); stroke: var(--ink); stroke-width: 1; }
-    .node-accent { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 1.2; }
-    .node-name { font-family: var(--font-sans); font-size: 14px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
-    .node-sub { font-family: var(--font-mono); font-size: 10px; fill: var(--muted); text-anchor: middle; }
-    .tag-box { fill: transparent; stroke: var(--rule-solid); stroke-width: 0.8; }
-    .tag-text { font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.08em; fill: var(--soft); text-anchor: middle; }
-    .callout { font-family: var(--font-serif); font-size: 14px; font-style: italic; fill: var(--muted); }
-    .legend-line { stroke: var(--rule); stroke-width: 0.8; }
-    .legend-text { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.14em; fill: var(--muted); }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 1.25rem;
+      line-height: 1.5;
+    }
+
+    .frame {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: 1.75rem;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+
+    /* Stepper Toolbar */
+    .stepper-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .step-btn {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--paper-card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .step-btn:hover {
+      background: #f8fafc;
+      color: var(--ink);
+    }
+
+    .step-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .nav-arrow {
+      font-family: var(--font-mono);
+      padding: 0.35rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--paper-card);
+      cursor: pointer;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .nav-arrow:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+    .nav-arrow:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1rem;
+    }
+    @media (max-width: 900px) {
+      .layout-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--paper-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      padding: 1.25rem;
+    }
+
+    /* Cross section SVG */
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .floor-box {
+      fill: #ffffff;
+      stroke: var(--border-strong);
+      stroke-width: 1.5;
+      transition: all 0.3s ease;
+    }
+    .floor-box.active-floor {
+      fill: rgba(25, 57, 141, 0.04);
+      stroke: var(--accent);
+      stroke-width: 2;
+    }
+
+    .outside-box {
+      fill: #f8fafc;
+      stroke: var(--border);
+      stroke-dasharray: 4,3;
+    }
+
+    .stair-connector {
+      fill: none;
+      stroke: #94a3b8;
+      stroke-width: 2;
+      stroke-dasharray: 4,4;
+    }
+    .stair-active {
+      stroke: var(--amber);
+      stroke-width: 3;
+      stroke-dasharray: none;
+    }
+
+    /* Live State Panel */
+    .state-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      background: #f8fafc;
+      margin-bottom: 0.4rem;
+      border: 1px solid var(--border);
+      transition: all 0.2s ease;
+    }
+    .stat-row.highlighted {
+      background: var(--accent-tint);
+      border-color: var(--accent);
+    }
+    .stat-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .stat-tag {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      background: #e2e8f0;
+      color: var(--muted);
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .stat-val.changed {
+      color: var(--accent);
+    }
+
+    .site-total-box {
+      margin-top: 1rem;
+      padding: 0.85rem;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #ffffff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .site-total-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .site-total-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: #94a3b8;
+    }
+    .site-total-val {
+      font-family: var(--font-mono);
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .rule-box {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 8px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      font-size: 0.8rem;
+      color: #92400e;
+    }
+    .rule-box strong {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      display: block;
+      margin-bottom: 0.25rem;
+    }
   </style>
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow">Flowchart · Diagram Design</p>
-    <h1>Kasus UR: gedung tiga lantai</h1>
-    <div class="diagram-container">
-      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="floor-title floor-desc">
-        <title id="floor-title">Kasus UR: gedung tiga lantai</title>
-        <desc id="floor-desc">Satu orang masuk lewat pintu utama, naik sampai lantai tiga, lalu pulang. Total site berubah hanya di pintu utama.</desc>
-        <defs>
-          <marker id="floor-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-muted" points="0 0, 8 3, 0 6"/></marker>
-          <marker id="floor-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon class="marker-accent" points="0 0, 8 3, 0 6"/></marker>
-        </defs>
-        <rect width="100%" height="100%" fill="var(--paper)"/>
+    <div class="header">
+      <div>
+        <div class="eyebrow">UR Scenario · Multifloor Tracking</div>
+        <h1>Kasus Gedung 3 Lantai: Okupansi Over Time & Transfer Area</h1>
+      </div>
+      <div class="stepper-nav">
+        <button class="nav-arrow" id="btn-prev" disabled>◀</button>
+        <button class="step-btn active" data-step="0">0. Awal</button>
+        <button class="step-btn" data-step="1">1. Masuk L1</button>
+        <button class="step-btn" data-step="2">2. Naik L2</button>
+        <button class="step-btn" data-step="3">3. Naik L3</button>
+        <button class="step-btn" data-step="4">4. Turun L2</button>
+        <button class="step-btn" data-step="5">5. Turun L1</button>
+        <button class="step-btn" data-step="6">6. Keluar</button>
+        <button class="nav-arrow" id="btn-next">▶</button>
+      </div>
+    </div>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,156 V188"/>
-        <rect class="mask" x="652" y="158" width="48" height="12" rx="2"/>
-        <text class="label" x="676" y="167" text-anchor="middle">MASUK</text>
+    <div class="layout-grid">
+      <!-- Section A: Architectural Cross-Section Diagram -->
+      <div class="card">
+        <svg viewBox="0 0 680 430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="cam-arrow" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto">
+              <polygon fill="var(--amber)" points="0 0, 6 2.5, 0 5"/>
+            </marker>
+          </defs>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,260 V308"/>
-        <rect class="mask" x="652" y="272" width="44" height="12" rx="2"/>
-        <text class="label" x="674" y="281" text-anchor="middle">NAIK</text>
+          <!-- Sky / Roof -->
+          <polygon points="120,40 340,15 560,40" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="340" y="32" font-family="var(--font-mono)" font-size="9" fill="var(--soft)" text-anchor="middle">ATAP GEDUNG</text>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,380 V428"/>
-        <rect class="mask" x="652" y="392" width="44" height="12" rx="2"/>
-        <text class="label" x="674" y="401" text-anchor="middle">NAIK</text>
+          <!-- LANTAI 3 -->
+          <rect id="rect-l3" class="floor-box" x="120" y="45" width="440" height="85" rx="4"/>
+          <text x="140" y="70" font-family="var(--font-sans)" font-weight="700" font-size="14" fill="var(--ink)">LANTAI 3 (L3)</text>
+          <text x="140" y="88" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Area: is_system = false</text>
+          <text id="badge-l3" x="535" y="72" font-family="var(--font-mono)" font-size="14" font-weight="700" fill="var(--ink)" text-anchor="end">0 orang</text>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M640,500 V548"/>
-        <rect class="mask" x="652" y="512" width="56" height="12" rx="2"/>
-        <text class="label" x="680" y="521" text-anchor="middle">PULANG</text>
+          <!-- Tangga L2 ke L3 + Kamera 3 -->
+          <line id="stair-l2-l3" class="stair-connector" x1="470" y1="130" x2="470" y2="165"/>
+          <rect id="cam-box-3" x="420" y="132" width="100" height="24" rx="4" fill="#ffffff" stroke="var(--border-strong)" stroke-width="1"/>
+          <text x="470" y="148" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="var(--muted)" text-anchor="middle">📷 CAM-3 (Tangga)</text>
 
-        <path class="arrow-accent" marker-end="url(#floor-arrow-accent)" d="M820,228 H868 Q884,228 884,244 V332 Q884,348 900,348"/>
-        <rect class="mask" x="824" y="256" width="72" height="12" rx="2"/>
-        <text class="label" x="860" y="265" text-anchor="middle">+1 SITE</text>
+          <!-- LANTAI 2 -->
+          <rect id="rect-l2" class="floor-box" x="120" y="165" width="440" height="85" rx="4"/>
+          <text x="140" y="190" font-family="var(--font-sans)" font-weight="700" font-size="14" fill="var(--ink)">LANTAI 2 (L2)</text>
+          <text x="140" y="208" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Area: is_system = false</text>
+          <text id="badge-l2" x="535" y="192" font-family="var(--font-mono)" font-size="14" font-weight="700" fill="var(--ink)" text-anchor="end">0 orang</text>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M820,348 H892"/>
-        <rect class="mask" x="828" y="318" width="52" height="12" rx="2"/>
-        <text class="label" x="854" y="327" text-anchor="middle">TETAP</text>
+          <!-- Tangga L1 ke L2 + Kamera 2 -->
+          <line id="stair-l1-l2" class="stair-connector" x1="230" y1="250" x2="230" y2="285"/>
+          <rect id="cam-box-2" x="180" y="252" width="100" height="24" rx="4" fill="#ffffff" stroke="var(--border-strong)" stroke-width="1"/>
+          <text x="230" y="268" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="var(--muted)" text-anchor="middle">📷 CAM-2 (Tangga)</text>
 
-        <path class="arrow" marker-end="url(#floor-arrow)" d="M820,468 H988 Q1004,468 1004,452 V412 Q1004,404 996,404 H988"/>
-        <rect class="mask" x="860" y="438" width="52" height="12" rx="2"/>
-        <text class="label" x="886" y="447" text-anchor="middle">TETAP</text>
+          <!-- LANTAI 1 -->
+          <rect id="rect-l1" class="floor-box" x="120" y="285" width="440" height="85" rx="4"/>
+          <text x="140" y="310" font-family="var(--font-sans)" font-weight="700" font-size="14" fill="var(--ink)">LANTAI 1 (L1)</text>
+          <text x="140" y="328" font-family="var(--font-mono)" font-size="10" fill="var(--muted)">Area: is_system = false</text>
+          <text id="badge-l1" x="535" y="312" font-family="var(--font-mono)" font-size="14" font-weight="700" fill="var(--ink)" text-anchor="end">0 orang</text>
 
-        <path class="arrow-dashed" marker-end="url(#floor-arrow)" d="M460,468 H428 Q412,468 412,452 V364 Q412,348 428,348 H452"/>
-        <rect class="mask" x="348" y="392" width="60" height="12" rx="2"/>
-        <text class="label" x="378" y="401" text-anchor="middle">TURUN</text>
+          <!-- Pintu Utama + Kamera 1 -->
+          <rect id="cam-box-1" x="50" y="312" width="90" height="24" rx="4" fill="#ffffff" stroke="var(--border-strong)" stroke-width="1"/>
+          <text x="95" y="328" font-family="var(--font-mono)" font-size="9" font-weight="600" fill="var(--muted)" text-anchor="middle">📷 CAM-1 (Pintu)</text>
 
-        <path class="arrow-dashed" marker-end="url(#floor-arrow)" d="M460,348 H396 Q380,348 380,332 V244 Q380,228 396,228 H452"/>
-        <rect class="mask" x="332" y="272" width="60" height="12" rx="2"/>
-        <text class="label" x="362" y="281" text-anchor="middle">TURUN</text>
+          <!-- LUAR GEDUNG -->
+          <rect id="rect-luar" class="outside-box" x="15" y="285" width="95" height="85" rx="4"/>
+          <text x="62" y="303" font-family="var(--font-sans)" font-weight="600" font-size="11" fill="var(--soft)" text-anchor="middle">LUAR</text>
+          <text x="62" y="352" font-family="var(--font-mono)" font-size="8" fill="#94a3b8" text-anchor="middle">is_system=true</text>
 
-        <rect class="node" x="460" y="100" width="360" height="56" rx="20"/>
-        <text class="node-name" x="640" y="134">Orang masuk</text>
-        <text class="node-sub" x="640" y="150">dari Luar</text>
+          <!-- Person Avatar Icon -->
+          <g id="person-avatar" transform="translate(45, 305)" style="transition: transform 0.4s ease;">
+            <circle cx="12" cy="6" r="5" fill="var(--accent)"/>
+            <path d="M 4 22 C 4 14, 20 14, 20 22" fill="var(--accent)"/>
+          </g>
 
-        <rect class="node" x="460" y="196" width="360" height="64" rx="6"/>
-        <rect class="tag-box" x="468" y="202" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="490" y="211">GATE</text>
-        <text class="node-name" x="640" y="227">Pintu utama</text>
-        <text class="node-sub" x="640" y="244">Luar ke Lantai 1</text>
+          <!-- Ground Baseline -->
+          <line x1="10" y1="375" x2="670" y2="375" stroke="#94a3b8" stroke-width="1.5"/>
+          <text x="340" y="398" font-family="var(--font-mono)" font-size="10" fill="var(--muted)" text-anchor="middle">Tanah / Pondasi Bangunan</text>
+        </svg>
+      </div>
 
-        <rect class="node" x="460" y="308" width="360" height="64" rx="6"/>
-        <rect class="tag-box" x="468" y="314" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="490" y="323">STAIR</text>
-        <text class="node-name" x="640" y="339">Tangga L1–L2</text>
-        <text class="node-sub" x="640" y="356">L1 −1 · L2 +1</text>
+      <!-- Section B: Live State Breakdown Panel -->
+      <div class="card">
+        <div class="state-title">Status Okupansi Realtime</div>
 
-        <rect class="node" x="460" y="428" width="360" height="64" rx="6"/>
-        <rect class="tag-box" x="468" y="434" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="490" y="443">STAIR</text>
-        <text class="node-name" x="640" y="459">Tangga L2–L3</text>
-        <text class="node-sub" x="640" y="476">L2 −1 · L3 +1</text>
+        <div class="stat-row" id="row-l3">
+          <div class="stat-label">
+            <span>Lantai 3</span>
+            <span class="stat-tag">Regular</span>
+          </div>
+          <div class="stat-val" id="val-l3">0</div>
+        </div>
 
-        <rect class="node" x="460" y="548" width="360" height="56" rx="20"/>
-        <text class="node-name" x="640" y="582">Pulang</text>
-        <text class="node-sub" x="640" y="598">turun lalu keluar</text>
+        <div class="stat-row" id="row-l2">
+          <div class="stat-label">
+            <span>Lantai 2</span>
+            <span class="stat-tag">Regular</span>
+          </div>
+          <div class="stat-val" id="val-l2">0</div>
+        </div>
 
-        <rect class="node-accent" x="900" y="308" width="244" height="96" rx="6"/>
-        <rect class="tag-box" x="908" y="314" width="44" height="12" rx="2"/>
-        <text class="tag-text" x="930" y="323">STATE</text>
-        <text class="node-name" x="1022" y="352">Total site</text>
-        <text class="node-sub" x="1022" y="370">L1 + L2 + L3</text>
-        <text class="node-sub" x="1022" y="388">1 saat pindah lantai</text>
+        <div class="stat-row" id="row-l1">
+          <div class="stat-label">
+            <span>Lantai 1</span>
+            <span class="stat-tag">Regular</span>
+          </div>
+          <div class="stat-val" id="val-l1">0</div>
+        </div>
 
-        <text class="callout" x="900" y="566">Pindah lantai memindahkan hitungan, bukan menambah total.</text>
+        <div class="stat-row" id="row-luar">
+          <div class="stat-label">
+            <span>Area Luar</span>
+            <span class="stat-tag" style="background:#fee2e2; color:#b91c1c;">System</span>
+          </div>
+          <div class="stat-val" id="val-luar" style="font-size: 0.9rem; color: var(--muted);">-</div>
+        </div>
 
-        <line class="legend-line" x1="30" y1="624" x2="1250" y2="624"/>
-        <text class="legend-text" x="30" y="644">LEGENDA</text>
-        <text class="legend-text" x="120" y="644">Naik</text>
-        <line class="arrow" x1="180" y1="640" x2="228" y2="640" marker-end="url(#floor-arrow)"/>
-        <text class="legend-text" x="260" y="644">Turun</text>
-        <line class="arrow-dashed" x1="326" y1="640" x2="374" y2="640" marker-end="url(#floor-arrow)"/>
-        <text class="legend-text" x="406" y="644">Perubahan total site</text>
-        <line class="arrow-accent" x1="554" y1="640" x2="602" y2="640" marker-end="url(#floor-arrow-accent)"/>
-      </svg>
+        <div class="site-total-box">
+          <div>
+            <div class="site-total-title">TOTAL SITE</div>
+            <div class="site-total-sub">Σ area (is_system = false)</div>
+          </div>
+          <div class="site-total-val" id="val-total">0</div>
+        </div>
+
+        <div class="rule-box" id="step-rule">
+          <strong id="rule-title">KONDISI AWAL</strong>
+          <span id="rule-desc">Gedung kosong. Belum ada orang yang melewati garis kamera. Total site = 0.</span>
+        </div>
+      </div>
     </div>
   </div>
+
+  <script>
+    const stepsData = [
+      {
+        step: 0,
+        l1: 0, l2: 0, l3: 0, total: 0,
+        personPos: { x: 50, y: 315 },
+        activeFloor: null,
+        activeStair: null,
+        activeCam: null,
+        ruleTitle: 'KONDISI AWAL (T0)',
+        ruleDesc: 'Gedung kosong. Semua counter = 0. Tidak ada pergerakan.'
+      },
+      {
+        step: 1,
+        l1: 1, l2: 0, l3: 0, total: 1,
+        personPos: { x: 260, y: 315 },
+        activeFloor: 'rect-l1',
+        activeStair: null,
+        activeCam: 'cam-box-1',
+        ruleTitle: 'MASUK PINTU UTAMA: true → false',
+        ruleDesc: 'Orang memotong CAM-1 dari "Luar" ke "L1". Area L1 bertambah 1. Karena Luar adalah system area, Total Site bertambah 1.'
+      },
+      {
+        step: 2,
+        l1: 0, l2: 1, l3: 0, total: 1,
+        personPos: { x: 280, y: 195 },
+        activeFloor: 'rect-l2',
+        activeStair: 'stair-l1-l2',
+        activeCam: 'cam-box-2',
+        ruleTitle: 'PINDAH LANTAI (L1 ke L2): false → false',
+        ruleDesc: 'Orang menaiki tangga CAM-2. Area L1 berkurang 1, Area L2 bertambah 1. TOTAL SITE TETAP = 1 (Transfer internal).'
+      },
+      {
+        step: 3,
+        l1: 0, l2: 0, l3: 1, total: 1,
+        personPos: { x: 300, y: 75 },
+        activeFloor: 'rect-l3',
+        activeStair: 'stair-l2-l3',
+        activeCam: 'cam-box-3',
+        ruleTitle: 'PINDAH LANTAI (L2 ke L3): false → false',
+        ruleDesc: 'Orang menaiki tangga CAM-3. Area L2 berkurang 1, Area L3 bertambah 1. TOTAL SITE TETAP = 1.'
+      },
+      {
+        step: 4,
+        l1: 0, l2: 1, l3: 0, total: 1,
+        personPos: { x: 280, y: 195 },
+        activeFloor: 'rect-l2',
+        activeStair: 'stair-l2-l3',
+        activeCam: 'cam-box-3',
+        ruleTitle: 'TURUN TANGGA (L3 ke L2): false → false',
+        ruleDesc: 'Orang turun melewati CAM-3 arah sebaliknya. Area L3 berkurang 1, Area L2 bertambah 1. TOTAL SITE TETAP = 1.'
+      },
+      {
+        step: 5,
+        l1: 1, l2: 0, l3: 0, total: 1,
+        personPos: { x: 260, y: 315 },
+        activeFloor: 'rect-l1',
+        activeStair: 'stair-l1-l2',
+        activeCam: 'cam-box-2',
+        ruleTitle: 'TURUN TANGGA (L2 ke L1): false → false',
+        ruleDesc: 'Orang turun melewati CAM-2. Area L2 berkurang 1, Area L1 bertambah 1. TOTAL SITE TETAP = 1.'
+      },
+      {
+        step: 6,
+        l1: 0, l2: 0, l3: 0, total: 0,
+        personPos: { x: 50, y: 315 },
+        activeFloor: null,
+        activeStair: null,
+        activeCam: 'cam-box-1',
+        ruleTitle: 'KELUAR PINTU UTAMA: false → true',
+        ruleDesc: 'Orang memotong CAM-1 keluar dari L1 ke Luar. Area L1 berkurang 1 menjadi 0. TOTAL SITE BERKURANG 1 menjadi 0.'
+      }
+    ];
+
+    let currentStep = 0;
+
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const stepBtns = document.querySelectorAll('.step-btn');
+
+    const valL1 = document.getElementById('val-l1');
+    const valL2 = document.getElementById('val-l2');
+    const valL3 = document.getElementById('val-l3');
+    const valTotal = document.getElementById('val-total');
+
+    const badgeL1 = document.getElementById('badge-l1');
+    const badgeL2 = document.getElementById('badge-l2');
+    const badgeL3 = document.getElementById('badge-l3');
+
+    const rowL1 = document.getElementById('row-l1');
+    const rowL2 = document.getElementById('row-l2');
+    const rowL3 = document.getElementById('row-l3');
+
+    const rectL1 = document.getElementById('rect-l1');
+    const rectL2 = document.getElementById('rect-l2');
+    const rectL3 = document.getElementById('rect-l3');
+
+    const stairL1L2 = document.getElementById('stair-l1-l2');
+    const stairL2L3 = document.getElementById('stair-l2-l3');
+
+    const cam1 = document.getElementById('cam-box-1');
+    const cam2 = document.getElementById('cam-box-2');
+    const cam3 = document.getElementById('cam-box-3');
+
+    const avatar = document.getElementById('person-avatar');
+    const ruleTitle = document.getElementById('rule-title');
+    const ruleDesc = document.getElementById('rule-desc');
+
+    function renderStep(idx) {
+      currentStep = idx;
+      const data = stepsData[idx];
+
+      // Update button active
+      stepBtns.forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-step')) === idx);
+      });
+      btnPrev.disabled = idx === 0;
+      btnNext.disabled = idx === stepsData.length - 1;
+
+      // Update values
+      valL1.textContent = data.l1;
+      valL2.textContent = data.l2;
+      valL3.textContent = data.l3;
+      valTotal.textContent = data.total;
+
+      badgeL1.textContent = `${data.l1} orang`;
+      badgeL2.textContent = `${data.l2} orang`;
+      badgeL3.textContent = `${data.l3} orang`;
+
+      // Highlight active floor & rows
+      [rectL1, rectL2, rectL3].forEach(r => r.classList.remove('active-floor'));
+      [rowL1, rowL2, rowL3].forEach(r => r.classList.remove('highlighted'));
+
+      if (data.activeFloor === 'rect-l1') { rectL1.classList.add('active-floor'); rowL1.classList.add('highlighted'); }
+      if (data.activeFloor === 'rect-l2') { rectL2.classList.add('active-floor'); rowL2.classList.add('highlighted'); }
+      if (data.activeFloor === 'rect-l3') { rectL3.classList.add('active-floor'); rowL3.classList.add('highlighted'); }
+
+      // Stair active
+      stairL1L2.classList.toggle('stair-active', data.activeStair === 'stair-l1-l2');
+      stairL2L3.classList.toggle('stair-active', data.activeStair === 'stair-l2-l3');
+
+      // Cam active
+      [cam1, cam2, cam3].forEach(c => c.setAttribute('stroke', 'var(--border-strong)'));
+      if (data.activeCam === 'cam-box-1') cam1.setAttribute('stroke', 'var(--amber)');
+      if (data.activeCam === 'cam-box-2') cam2.setAttribute('stroke', 'var(--amber)');
+      if (data.activeCam === 'cam-box-3') cam3.setAttribute('stroke', 'var(--amber)');
+
+      // Move avatar
+      avatar.setAttribute('transform', `translate(${data.personPos.x}, ${data.personPos.y})`);
+
+      // Rule text
+      ruleTitle.textContent = data.ruleTitle;
+      ruleDesc.textContent = data.ruleDesc;
+    }
+
+    stepBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        renderStep(parseInt(btn.getAttribute('data-step')));
+      });
+    });
+
+    btnPrev.addEventListener('click', () => {
+      if (currentStep > 0) renderStep(currentStep - 1);
+    });
+
+    btnNext.addEventListener('click', () => {
+      if (currentStep < stepsData.length - 1) renderStep(currentStep + 1);
+    });
+
+    renderStep(0);
+  </script>
 </body>
 </html>
