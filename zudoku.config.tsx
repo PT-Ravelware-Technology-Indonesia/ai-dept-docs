@@ -371,6 +371,12 @@ const config: ZudokuConfig = {
       "/project_documentation",
       {
         "type": "doc",
+        "file": "project_documentation/ai_landing_page",
+        "label": "AI Landing Page",
+        "icon": "globe"
+      },
+      {
+        "type": "doc",
         "file": "project_documentation/dws",
         "label": "DWS",
         "icon": "scale"
@@ -428,6 +434,18 @@ const config: ZudokuConfig = {
         "file": "project_documentation/ai_system_design",
         "label": "AI System Design",
         "icon": "palette"
+      },
+      {
+        "type": "doc",
+        "file": "project_documentation/plane_feedback",
+        "label": "Plane Feedback",
+        "icon": "message-square"
+      },
+      {
+        "type": "doc",
+        "file": "project_documentation/pipe_counting",
+        "label": "Pipe Counter",
+        "icon": "circle-dot"
       },
     ],
     },

@@ -1,0 +1,209 @@
+---
+title: Pipe Counter
+---
+
+import { Mermaid } from "zudoku/mermaid";
+
+|               |                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/pipe-count">https://github.com/PT-Ravelware-Technology-Indonesia/pipe-count</Link> |
+| **Link Webpage** | <Link to="https://ai.ravelware.cloud/pipe">https://ai.ravelware.cloud/pipe</Link>                                                              |
+| **Author**    | Mochamad Arya El Rumy                                                                                                                               |
+| **Kategori**  | Computer vision dan verifikasi LLM untuk penghitungan pipa                                                                                         |
+
+## Ringkasan
+
+Pipe counter merupakan aplikasi PoC untuk menghitung jumlah pipa di rak gudang secara otomatis menggunakan teknologi computer vision dan LLM sebagai verificator.
+Kemampuan utamanya:
+
+- penghitungan pipa luar dari foto dengan estimasi radius otomatis
+- mode cepat dengan anotasi gambar, daftar koordinat, dan ringkasan
+- mode terverifikasi dua pass per tile dengan laporan rentang dan daftar ragu
+- pilihan detektor Hough atau SAM2 untuk foto miring dan gelap
+- koreksi status pipa langsung dari UI
+- potongan gambar untuk setiap pipa ragu
+- berkas audit `audit.jsonl` berisi tool, argumen, alasan, dan waktu
+- evaluasi ablation pada dataset sintetis
+
+## Konteks bisnis
+
+Menghitung tumpukan pipa secara manual memakan waktu dan hasilnya mudah berbeda antar orang. Pipeline OpenCV saja juga rentan salah hitung pada foto padat, miring, atau berlatar rak.
+
+Pipe Counter menjawab kebutuhan tersebut dengan aturan hitung yang tegas dan hasil yang bisa diperiksa:
+
+- Hitung hanya pipa luar. Pipa yang bersarang di dalam pipa lain tidak dihitung.
+- Pipa yang ragu tidak ditebak. Statusnya `UNCERTAIN` dan dilaporkan sebagai rentang.
+
+## Arsitektur
+
+Repositori dipisah menjadi dua bagian. Paket `pipecount/` berisi inti deterministik yang tidak meng-import Agno, sehingga bisa diuji tanpa LLM. Paket `agent/` berisi integrasi Agno, prompt, dan tool untuk LLM.
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `flowchart TD
+    IMG["Foto tumpukan pipa<br/>unggah atau kamera"] --> DET["Detector<br/>Hough multi-threshold + ring score<br/>opsional SAM2"]
+    DET --> LED["Ledger<br/>satu pipa, satu ID, satu status"]
+    LED --> CONS["Consistency checker<br/>tumpang tindih, radius, kisi heksagonal"]
+    LED --> TILE["Tiling<br/>sekitar 20 pipa per tile"]
+
+    subgraph Core["pipecount/ (tanpa Agno)"]
+        DET
+        LED
+        CONS
+        TILE
+        REN["Render<br/>crop, overlay, enhance"]
+        LEDGER["Ledger.tally<br/>sumber satu-satunya angka resmi"]
+        REP["Report<br/>count, range, uncertain, audit"]
+    end
+
+    subgraph Agent["agent/ (Agno)"]
+        RUN["Orchestrator<br/>pass A dan pass B, konkurensi 4"]
+        AG["Agent per tile<br/>temperature 0"]
+        TOOLS["PipeTools<br/>view_tile, zoom, probe_point,<br/>set_status, add_pipe, finalize_tile"]
+    end
+
+    TILE --> RUN
+    REN --> TOOLS
+    RUN --> AG
+    AG <--> TOOLS
+    TOOLS <--> LED
+    RUN --> LEDGER
+    LEDGER --> REP
+    AG -->|"verdict ditolak, retry sekali"| AG
+    REP --> UI["Frontend React<br/>hasil cepat dan terverifikasi"]`
+    }
+/>
+
+Inti `pipecount/` terdiri atas modul berikut:
+
+- `detector.py`: pipeline Hough dan backend SAM2 opsional.
+- `ledger.py`: daftar pipa dengan ID stabil dan status.
+- `tiling.py`: pembagian tile dan kepemilikan pipa.
+- `consistency.py`: pemeriksaan deterministik tanpa LLM.
+- `render.py`: potongan gambar, overlay, dan penajaman tampilan.
+- `report.py`: laporan akhir dan definisi rentang.
+- `job.py`: wadah satu job berisi gambar, ledger, tile, dan audit.
+- `api.py` dan `cli.py`: antarmuka HTTP dan command line.
+
+## Status pipa
+
+Setiap pipa punya satu ID dan satu status selama satu job. Hanya status berikut yang dihitung:
+
+| Status | Arti | Dihitung |
+| --- | --- | --- |
+| `AUTO` | terdeteksi otomatis dan lolos pemeriksaan | ya |
+| `ACCEPTED` | kandidat yang diterima | ya |
+| `MANUAL` | ditambahkan LLM atau manusia | ya |
+| `CANDIDATE` | saran heksagonal, belum diputuskan | tidak |
+| `REMOVED` | bukan pipa luar atau salah deteksi | tidak |
+| `CUT` | terpotong atau terhalang | tidak |
+| `UNCERTAIN` | ragu, dilaporkan terpisah | tidak, masuk rentang atas |
+
+## Alur mode cepat
+
+Mode cepat memakai pipeline yang sama dengan baseline `pipe_counter.py`:
+
+1. Gambar diperkecil ke lebar kerja tetap 2000 piksel agar parameter konsisten antar resolusi.
+2. Grayscale ditingkatkan dengan CLAHE, lalu di-blur dan diambil tepinya dengan Canny.
+3. Radius pipa diestimasi otomatis dari foto. Nilai `rmin` dan `rmax` bisa diisi lewat CLI atau form API.
+4. Hough berjalan dengan beberapa ambang, lalu setiap kandidat dinilai dengan `ring_score` sepanjang lingkaran.
+5. NMS, filter tepi, dan filter ROI membuang deteksi ganda atau terpotong.
+6. Kandidat heksagonal ditambahkan sebagai saran berstatus `CANDIDATE`.
+
+Hasil berisi gambar beranotasi, daftar deteksi, dan ringkasan seperti `count_final`, `candidates_suggested`, `outer_radius_px_original`, dan `elapsed_ms`.
+
+## Alur mode terverifikasi
+
+Mode terverifikasi berjalan sebagai job latar dan dipantau lewat polling. Urutannya:
+
+1. Detektor membuat ledger dasar berisi pipa `AUTO` dan kandidat `CANDIDATE`. Pengguna memilih Hough atau SAM2 di antarmuka. Tanpa pilihan, aplikasi memakai Hough atau nilai `DETECTOR`.
+2. Consistency checker menandai masalah awal seperti tumpang tindih, radius janggal, celah kisi heksagonal, dan baris janggal.
+3. Gambar dibagi menjadi tile berisi sekitar 20 pipa. Setiap pipa dimiliki tepat satu tile berdasarkan pusatnya. Overlap hanya untuk konteks visual, bukan untuk menghitung dua kali.
+4. Dua pass berjalan independen. Grid pass A memakai batas awal, grid pass B digeser setengah tile. Tile dalam satu pass diproses paralel dengan konkurensi bawaan 4.
+5. Di setiap tile, agent melihat dua gambar: overlay dan gambar asli. Agent memeriksa semua ID milik tile, menerima kandidat, menambah pipa yang terlewat, menjalankan consistency check, lalu memanggil `finalize_tile`.
+6. Verdict divalidasi terhadap ledger. Jika ada masalah, agent menerima satu pesan koreksi dan mencoba sekali lagi. Jika tile gagal, pipa milik tile ditandai `UNCERTAIN`.
+7. Reconciler mencocokkan hasil pass A dan B per ID. Status yang sama diterapkan. Status yang berbeda menjadi `UNCERTAIN`. Pipa tambahan yang muncul di kedua pass diterima; yang hanya muncul di satu pass menjadi `UNCERTAIN`.
+8. Laporan akhir membangun jumlah, rentang `(count, count + uncertain_among_countable)`, potongan setiap pipa ragu, anotasi, metadata, dan audit.
+
+Rentang dihitung dari pipa terverifikasi sebagai batas bawah, dan batas atas bila semua keraguan ternyata pipa sah. Pipa `UNCERTAIN` yang di ledger dasar sudah `CUT` atau `REMOVED` tidak dimasukkan ke batas atas.
+
+### Tool yang dipakai agent
+
+Agent bekerja lewat `PipeTools`, yaitu toolkit Agno yang membungkus ledger dan render:
+
+- `get_job_overview` dan `list_tiles` untuk orientasi.
+- `view_tile` dan `zoom` untuk melihat potongan dalam mode overlay, raw, atau enhanced.
+- `probe_point` untuk memeriksa apakah suatu titik punya tepi lingkaran pipa.
+- `set_status`, `accept_candidate`, dan `add_pipe` untuk keputusan.
+- `run_consistency_check` untuk masalah deterministik di tile.
+- `get_tally` untuk angka resmi dari ledger.
+- `finalize_tile` untuk menutup tile dengan verdict terstruktur.
+
+Setiap panggilan tool dicatat ke audit. Argumen divalidasi dan galat dikembalikan sebagai pesan `ERROR: ...`, bukan exception. Batas tool call per tile adalah 12.
+
+## API
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| GET | `/api/health` | cek kesehatan layanan |
+| POST | `/api/count` | mode cepat; menerima `file`, `roi`, `rmin`, `rmax`, `accept_candidates` |
+| POST | `/api/count/verified` | mulai job verifikasi; menerima `file` dan `detector` |
+| GET | `/api/jobs/{job_id}` | status, progress, dan laporan job |
+| POST | `/api/jobs/{job_id}/cancel` | batalkan job yang sedang berjalan |
+| DELETE | `/api/jobs/{job_id}` | hapus job beserta folder auditnya |
+| POST | `/api/jobs/{job_id}/pipes/{pipe_id}/status` | koreksi status pipa dari antarmuka |
+
+Batas ukuran unggah adalah 25 MB. Job verifikasi disimpan di direktori sementara `pipe-count-jobs/<job_id>/` dan statusnya ada di memori proses, sehingga job hilang saat server restart.
+
+## Frontend, CLI, dan evaluasi
+
+Frontend React menampilkan kartu Capture dan Result berdampingan di layar lebar. Kartu Capture menyediakan tab Upload dan Camera, sakelar untuk menghitung kandidat, pilihan detektor Hough atau SAM2, serta tombol untuk memulai hitung cepat atau verifikasi.
+
+Kartu Result memiliki tab hasil cepat dan terverifikasi. Pada tab terverifikasi, pengguna melihat progress pass, jumlah terverifikasi, rentang, daftar pipa ragu beserta potongan gambar, metadata job, serta tombol koreksi status: terima, potong, atau hapus. Pengguna juga bisa membatalkan job yang berjalan dan membersihkan job yang sudah selesai. Antarmuka punya tombol tema gelap dan terang serta atribut aksesibilitas seperti `aria-live` untuk status dan label untuk tombol ikon.
+
+CLI menulis `annotated.jpg`, `detections.csv`, dan `summary.json`:
+
+```bash
+uv run python -m pipecount.cli samples/pipes-demo.jpg --out out/
+uv run python -m pipecount.cli foto.jpg --roi 120,30,2050,1380 --rmin 40 --rmax 70
+```
+
+Folder `eval/` berisi dataset sintetis 10 foto, skrip pembuatan dataset, dan harness ablation. Mode `fake` memakai model skrip untuk memvalidasi harness tanpa kunci API. Laporan ablation mencatat galat median, rentang, simpangan baku, jumlah token, tool call, gambar, dan waktu per konfigurasi. Target akurasi di rencana implementasi diukur ulang dengan model nyata.
+
+## Tech stack
+
+| Lapisan | Teknologi | Keterangan |
+| --- | --- | --- |
+| Backend | FastAPI, Python 3.12, uv | API cepat, job verifikasi, dan penyajian frontend statis |
+| Deteksi | OpenCV, NumPy | Hough multi-threshold, ring score, anotasi |
+| Deteksi opsional | Ultralytics SAM2 (`sam2_t.pt`) | backend `sam` untuk mask dan ellipse fit |
+| Verifikasi | Agno, Pydantic | agent per tile, tool, dan verdict terstruktur |
+| Frontend | React 19, Vite, TypeScript, Tailwind v4, shadcn radix-nova | antarmuka unggah, kamera, dan hasil |
+| UI acuan | ai-system-design | token, primitive, dan gate design system |
+| Evaluasi | pytest, skrip ablation | cek pipeline, agent, dan laporan |
+
+## Menjalankan
+
+```bash
+uv sync
+pnpm --dir frontend install
+
+make api    # http://localhost:8000
+make web    # http://localhost:5173, proxy /api ke :8000
+make test   # pytest
+make check  # aturan design system
+```
+
+Model bawaan mode terverifikasi adalah DeepSeek V4.1 Flash lewat OpenCode Go dengan temperature 0. Nama model bisa diganti lewat `PIPE_LLM_MODEL`. Kunci API dibaca dari `OPENCODE_GO_API_KEY`, `OPENCODE_API_KEY`, atau berkas `~/.local/share/opencode/auth.json`.
+
+## Catatan teknis
+
+- LLM tidak pernah mengumumkan jumlah akhir. Semua angka berasal dari `Ledger.tally()`, dan prompt melarang agent menyebut total.
+- Setiap pipa dimiliki satu tile berdasarkan pusatnya. Merge antar tile hanya menerapkan status untuk ID yang dimiliki tile tersebut.
+- Pass B memakai grid bergeser setengah tile agar perbedaan tata letak tidak menular ke kedua pass.
+- Urutan tile dan ID dibuat tetap. Penggabungan hasil diurutkan berdasarkan ID agar deterministik.
+- Radius diestimasi otomatis per foto. Nilai manual hanya tersedia lewat CLI dan form API.
+- Koreksi manual dari UI menambah entri audit `ui_set_status` lalu membangun ulang laporan.
+- Detektor SAM2 butuh paket `ultralytics` dan bobot `sam2_t.pt`. Tanpa itu, pilihan `sam` akan memberi galat yang jelas.
+- Semua keputusan agent dan event internal dicatat ke audit, termasuk `tile_error`, `tile_verify_failed`, dan `merge_add_rejected`.

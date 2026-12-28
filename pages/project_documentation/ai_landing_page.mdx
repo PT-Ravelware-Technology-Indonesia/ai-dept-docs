@@ -1,0 +1,72 @@
+---
+title: AI Landing Page
+---
+
+|               |                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/ai-landing-page">https://github.com/PT-Ravelware-Technology-Indonesia/ai-landing-page</Link> |
+| **Link Webpage** | <Link to="https://ai.ravelware.cloud">https://ai.ravelware.cloud</Link>                                                                              |
+| **Author**    | Mochamad Arya El Rumy                                                                                                                                   |
+| **Kategori**  | Situs pemasaran dan etalase produk AI                                                                                                                   |
+
+## Ringkasan
+
+AI Landing Page adalah situs pemasaran satu halaman untuk Ravelware AI. Situs ini disajikan di akar `ai.ravelware.cloud` dan menjadi pintu masuk ke produk serta demo Ravelware.
+
+Isinya mencakup empat kapabilitas utama, daftar produk dengan video demo, alasan memilih Ravelware, logo klien, alur kerja sama, FAQ, dan tombol kontak WhatsApp. Halaman ini juga menautkan ke halaman demo produk di bawah domain yang sama.
+
+
+## Struktur halaman
+
+Komponen halaman disusun di `src/App.tsx` dengan urutan berikut:
+
+1. `Nav`: dock kaca yang mengecil saat halaman digulir, menu Solutions, tautan Why us, How we work, FAQ, tombol tema, dan CTA Contact us.
+2. `Hero`: judul utama, subjudul, CTA Explore solutions dan Talk to our team, dengan latar animasi ASCII gradien.
+3. `WhatWeDo`: empat kapabilitas beserta tag layanan dan ilustrasi masing-masing.
+4. `Products`: korsel produk berisi nama, deskripsi, video demo, CTA Request a demo, dan tautan halaman produk. Video hanya diputar untuk produk yang sedang aktif dan berhenti saat mode gerak dikurangi aktif.
+5. `WhyUs`: tiga pilar AI, Software, dan Hardware dengan latar animasi piksel.
+6. `Clients`: deretan logo klien.
+7. `HowWeWork`: empat tahap kerja dengan estimasi durasi: survei lokasi 1 hingga 2 hari, desain solusi 3 hingga 5 hari, implementasi 7 hingga 14 hari, dan dukungan berkelanjutan.
+8. `Faq`: empat pertanyaan umum soal penggantian kamera, lokasi pemrosesan video, notifikasi pelanggaran, dan agentic AI.
+9. `FooterSection`: identitas Ravelware, tautan ke situs induk dan studi kasus, serta kontak.
+
+## Arsitektur dan deployment
+
+Situs adalah aplikasi statis Vite. Hasil build di folder `dist/` disajikan oleh kontainer nginx `ai-gateway` pada path `/`. Halaman produk lain seperti `/ppe`, `/people`, `/pipe`, `/feedback`, dan `/glb-optimizer` dilayani kontainer yang sama di path masing-masing.
+
+Deployment otomatis berjalan saat ada push ke `main` atau lewat `workflow_dispatch`:
+
+1. Runner self-hosted berlabel `landing-prod` menjalankan `pnpm install --frozen-lockfile` dan `pnpm build`.
+2. Hasil `dist/` disalin dengan `rsync --delete` ke `/home/ravelwareai/Code/ravelware-landing/dist/`.
+3. Workflow memeriksa situs dengan `curl` ke `127.0.0.1` memakai header `Host: ai.ravelware.cloud`.
+
+Karena file statis langsung disajikan, build ulang langsung berlaku tanpa restart kontainer.
+
+## Tech stack
+
+| Lapisan | Teknologi | Keterangan |
+| --- | --- | --- |
+| Build | Vite 8, TypeScript 7, pnpm | build statis ke `dist/` |
+| UI | React 19, Tailwind CSS v4 | komponen satu halaman dan token tema |
+| Gerak | Motion, GSAP, animasi CSS | animasi hero, reveal, dan transisi |
+| Ikon | Phosphor Icons, lucide-react | ikon antarmuka dan produk |
+| Font | Space Grotesk, Inter, Geist via fontsource | font self-hosted |
+| Efek | GradientASCII, PixelBlast, LineWaves, DepthCarousel | latar dan korsel produk |
+| Deploy | GitHub Actions, nginx `ai-gateway` | runner `landing-prod` dan penyajian statis |
+
+## Menjalankan
+
+```bash
+pnpm install
+pnpm dev      # server pengembangan Vite
+pnpm build    # hasil ke dist/
+```
+
+## Catatan teknis
+
+- Tema memakai kelas `dark` di elemen `html` dan bisa diganti dari tombol tema. Mode terang dan gelap sama-sama didukung.
+- Aksen utama adalah violet brand dari logo. Font display Space Grotesk, isi Inter, dan label monospace Geist.
+- Semua animasi menghormati `prefers-reduced-motion`. Video produk menampilkan kontrol saat mode gerak dikurangi aktif.
+- Deep link seperti `#faq` dan `#products` ditangani saat halaman pertama dimuat karena bagian-bagian halaman dirender di sisi klien.
+- Tombol WhatsApp memakai `wa.me` dengan pesan yang di-encode sesuai produk. Saat nomor kosong, tombol tetap tampil tanpa tautan.
+- Klaim harga, waktu respons, dan metrik hanya muncul jika nilainya sudah diisi.

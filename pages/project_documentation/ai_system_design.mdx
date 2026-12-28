@@ -10,13 +10,15 @@ title: AI System Design
 
 ## Ringkasan
 
-AI System Design adalah spesifikasi dan kode acuan untuk gaya antarmuka "dense operations UI" yang dipakai aplikasi pemantauan Ravelware. Isinya tiga bagian:
+AI System Design adalah spesifikasi dan kode acuan untuk gaya antarmuka "dense operations UI" yang dipakai aplikasi pemantauan Ravelware. Design system ini disusun untuk dipakai coding agent: aturannya ditulis sebagai kontrak yang bisa diikuti agent saat membangun atau mengubah UI, bukan hanya sebagai panduan visual untuk manusia.
+
+Isinya tiga bagian:
 
 - `design.md`: spesifikasi lengkap token, tipografi, jarak, elevasi, gerak, dan konvensi komponen.
 - `starter/`: kode kanonis berisi token, konfigurasi shadcn, dan primitive yang siap disalin.
 - `scripts/check-ui.sh`: gerbang pemeriksaan aturan design system untuk aplikasi mana pun.
 
-Tujuannya agar aplikasi seperti Edge PPE Monitoring, GLB Optimizer, dan Pipe Counting punya tampilan dan perilaku yang sama tanpa harus menulis ulang komponen.
+Tujuannya agar aplikasi seperti Edge PPE Monitoring, GLB Optimizer, dan Pipe Counting punya tampilan dan perilaku yang sama tanpa harus menulis ulang komponen. Agent membaca `AGENTS.md` dan `design.md`, menyalin `starter/`, lalu memverifikasi hasilnya dengan `check-ui.sh` sebelum pekerjaan dianggap selesai.
 
 ## Konteks bisnis
 

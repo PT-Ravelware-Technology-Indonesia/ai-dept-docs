@@ -1,0 +1,233 @@
+---
+title: Plane Feedback
+---
+
+import { Mermaid } from "zudoku/mermaid";
+
+|               |                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/plane-feedback">https://github.com/PT-Ravelware-Technology-Indonesia/plane-feedback</Link> |
+| **Link Webpage** | <Link to="https://ai.ravelware.cloud/feedback">https://ai.ravelware.cloud/feedback</Link> |
+| **Author**    | Mochamad Arya El Rumy                                                                                                                               |
+| **Kategori**  | Feedback portal dan triage berbasis Plane Intake                                                                                                    |
+
+## Ringkasan
+
+Plane Feedback adalah portal formulir dan papan triage untuk laporan bug serta permintaan fitur dari aplikasi Ravelware AI. Setiap laporan yang dikirim langsung menjadi item di Plane Intake proyek terkait. Tangkapan layar diunggah sebagai lampiran.
+
+Kemampuan utamanya:
+
+- formulir pengiriman laporan untuk aplikasi yang terdaftar
+- papan triage baca-saja dengan filter aplikasi, status, jenis, prioritas, dan pencarian
+- registry aplikasi beserta API key per aplikasi
+- uji koneksi dan uji kirim intake dari halaman admin
+- manajemen pengguna dan kata sandi
+- widget `widget.js` untuk ditanam di aplikasi host
+- dokumentasi integrasi untuk pengembang aplikasi
+- prompt otomatis untuk coding agent
+
+## Konteks bisnis
+
+Laporan bug dan permintaan fitur tersebar di banyak aplikasi seperti PPE Monitoring, Gateway Komatsu, Document Generator, dan People Counting. Tanpa satu pintu, laporan mudah hilang dan sulit ditriase.
+
+Plane Feedback menjawab kebutuhan tersebut dengan beberapa aturan:
+
+- Satu pintu masuk. Semua aplikasi terdaftar mengirim laporan ke endpoint yang sama.
+- Plane sebagai sumber kebenaran. Status laporan mengikuti status Intake Plane: pending, snoozed, accepted, declined, dan duplicate.
+- Identitas aplikasi lewat kunci. Setiap aplikasi punya API key sendiri yang hanya disimpan sebagai hash.
+- Kunci tidak pernah ke browser. Aplikasi host mengirim laporan dari backend atau proxy server-side.
+
+## Arsitektur
+
+Portal terdiri atas backend FastAPI dan frontend React dalam satu kontainer.
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `flowchart TD
+    HOST["Backend aplikasi host"] -->|"POST /api/reports<br/>X-App-Key"| API["FastAPI<br/>portal feedback"]
+    WIDGET["widget.js di aplikasi host"] -->|"proxy backend host"| API
+    SPA["Frontend React<br/>form dan papan triage"] -->|"JWT Bearer /board/api"| API
+    API --> REG[("SQLite<br/>apps, keys, users")]
+    API --> SVC["Report service<br/>validasi, deskripsi, lampiran"]
+    SVC --> PB["Plane API v1<br/>create intake item"]
+    SVC --> ATT["Upload lampiran<br/>ke storage Plane"]
+    SVC --> CACHE["Cache board<br/>singkat"]
+    ADMIN["Admin di Pengguna dan API & Aplikasi"] --> SPA`
+    }
+/>
+
+Backend berada di `app/` dengan pemisahan berikut:
+
+- `app/main.py`: aplikasi FastAPI, penyajian SPA, dan `widget.js`.
+- `app/core/settings.py`: konfigurasi dari `.env`.
+- `app/routers/`: router auth, report, app, dan user.
+- `app/services/`: integrasi Plane, registry aplikasi dan pengguna, serta penyusunan laporan.
+- `app/utils/`: token, hash kunci, rate limit, dan pengolahan teks.
+- `app/models/`: model SQLite untuk aplikasi dan pengguna.
+
+Frontend berada di `web/` dengan React, Vite, Tailwind, dan shadcn. Hasil build disajikan oleh backend. Halaman utamanya adalah formulir laporan, papan triage, halaman API dan Aplikasi, halaman Pengguna, serta halaman login. Portal hanya memiliki mode gelap.
+
+## Alur pengiriman laporan
+
+1. Admin mendaftarkan aplikasi dan menghubungkannya ke proyek Plane.
+2. Pengguna mengisi formulir di aplikasi host. Aplikasi host meneruskan laporan dari backend dengan header `X-App-Key`.
+3. Portal memvalidasi payload, memetakan aplikasi dari kunci, dan menyusun deskripsi laporan.
+4. Portal membuat item Intake di proyek Plane. Jenis laporan ditulis sebagai awalan `[Bug]` atau `[Feature]` di judul.
+5. Portal mengunggah lampiran ke storage Plane. Jika lampiran gagal, laporan tetap dibuat dan pengguna menerima peringatan.
+6. Portal mengembalikan nomor intake, tautan ke halaman intake proyek, dan daftar peringatan.
+
+Dampak pelapor (`reporter_impact`) dipetakan ke prioritas Plane: low, medium, atau high. Nilai query sensitif pada URL halaman disamarkan sebelum dikirim ke Plane.
+
+## Fitur utama
+
+### 1. Formulir laporan
+
+Formulir menerima jenis laporan, dampak, judul, deskripsi, langkah reproduksi, ekspektasi, hasil aktual, versi aplikasi, konteks halaman, pelapor, dan lampiran. Jika Plane tidak bisa dihubungi, portal mengembalikan 502 dan isian formulir tetap ada untuk dicoba lagi.
+
+### 2. Papan triage
+
+Papan membaca item Intake dari semua proyek aplikasi yang terdaftar. Pengguna yang sudah login bisa memfilter berdasarkan aplikasi, status, jenis, prioritas, dan kata kunci. Detail laporan menampilkan deskripsi teks biasa dan nama lampiran. Keputusan accept atau decline tetap dilakukan di Plane.
+
+Jika token Plane tidak bisa melihat suatu proyek, aplikasi tersebut muncul di banner peringatan papan, bukan menggagalkan seluruh papan.
+
+### 3. Registry aplikasi
+
+Admin mengelola aplikasi di halaman API & Aplikasi. Saat aplikasi ditambahkan, portal membaca nama dan identifier proyek dari Plane. Portal membuat ID aplikasi internal, lalu menampilkan API key satu kali.
+
+Aturan registry:
+
+- Satu aplikasi memetakan ke satu proyek Plane, dan satu proyek hanya bisa didaftarkan sekali.
+- Kunci disimpan sebagai hash. Rotasi kunci langsung membatalkan kunci lama.
+- Menonaktifkan aplikasi menghentikan pengiriman baru, tetapi laporan lama tetap terlihat.
+- Menghapus aplikasi membuangnya dari papan; laporan tetap tersimpan di Plane.
+- Tombol Cek proyek, Cek akses, dan Kirim intake uji membantu memastikan koneksi.
+
+`APPS` di `.env` hanya dipakai untuk mengisi registry SQLite pada saat pertama kali dijalankan. Setelah itu, pengelolaan dilakukan dari halaman admin.
+
+### 4. Pengguna dan autentikasi
+
+Admin pertama dibuat dari `BOARD_USER` dan `BOARD_PASSWORD` saat tabel pengguna masih kosong. Setelah itu pengguna login di `/login` dan mendapat JWT yang disimpan di `localStorage`, berlaku selama `ACCESS_TOKEN_EXPIRE_MINUTES`. Admin bisa menambah pengguna, mengubah peran, mereset kata sandi, dan menghapus pengguna. Login dan pengiriman laporan memiliki rate limit.
+
+### 5. Widget dan dokumentasi
+
+`GET /widget.js` menyediakan widget yang bisa ditanam di aplikasi host. Aplikasi host harus memegang app key dan meneruskan laporan lewat proxy backend sendiri. Panduan integrasi untuk pengembang ada di `docs/APP_INTEGRATION.md`.
+
+## Integrasi aplikasi
+
+Pengembang aplikasi mengirim laporan ke endpoint berikut:
+
+```text
+POST <portal-base-url>/api/reports
+Content-Type: application/json
+X-App-Key: <app-api-key>
+```
+
+Field utama payload:
+
+| Field | Wajib | Keterangan |
+| --- | --- | --- |
+| `kind` | tidak | `bug` atau `feature`; bawaan `bug`. |
+| `title` | ya | 1 hingga 200 karakter. |
+| `description` | ya | 1 hingga 10.000 karakter. |
+| `repro_steps` | tidak | maksimal 5.000 karakter. |
+| `expected` | tidak | maksimal 5.000 karakter. |
+| `actual` | tidak | maksimal 5.000 karakter. |
+| `reporter_impact` | tidak | `low`, `medium`, atau `high`; dipetakan ke prioritas Plane. |
+| `app_version` | tidak | maksimal 100 karakter. |
+| `context` | tidak | objek bebas untuk reproduksi; nilai sensitif di URL disamarkan. |
+| `reporter` | tidak | `{ id, name, email }`. |
+| `attachments` | tidak | maksimal 5 file; tiap file berisi `filename`, `content_type`, dan base64 mentah. |
+
+Tipe lampiran yang diterima: PNG, JPEG, WEBP, GIF, PDF, dan teks biasa. Ukuran maksimal 5 MB per file dan 5 file per laporan. Base64 menambah ukuran permintaan sekitar 33%.
+
+Respons sukses `201 Created` berisi `number`, `url`, dan `warnings`. Kode galat utama:
+
+| Status | Arti |
+| --- | --- |
+| 401 | `X-App-Key` tidak ada atau tidak valid. |
+| 403 | aplikasi nonaktif, atau kombinasi kunci dan produk salah. |
+| 422 | payload tidak valid, aplikasi tidak dikenal, atau tipe lampiran tidak didukung. |
+| 429 | melewati batas 30 laporan per menit per aplikasi. |
+| 502 | Plane tidak bisa dihubungi atau menolak laporan. |
+| 503 | portal belum dikonfigurasi, misalnya token Plane belum diisi. |
+
+## API
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| POST | `/api/auth/login` | login dan mengembalikan `{access_token, token_type}` |
+| POST | `/api/auth/logout` | logout |
+| GET | `/api/auth/me` | pengguna aktif |
+| GET | `/api/apps` | daftar aplikasi aktif untuk formulir; butuh login |
+| POST | `/api/reports` | kirim laporan dengan `X-App-Key` atau Bearer token pengguna |
+| GET | `/board/api/reports` | data papan dengan filter `app_key`, `status`, `kind`, `priority`, `q` |
+| GET | `/board/api/reports/{project}/{intake_id}` | detail laporan dan nama lampiran |
+| GET dan POST | `/board/api/apps` | daftar dan tambah aplikasi; butuh admin |
+| PATCH dan DELETE | `/board/api/apps/{id}` | ubah atau hapus aplikasi |
+| POST | `/board/api/apps/{id}/rotate-key` | ganti API key aplikasi |
+| POST | `/board/api/apps/{id}/sync` | sinkronkan metadata proyek dari Plane |
+| POST | `/board/api/apps/check` | cek proyek Plane sebelum menyimpan |
+| POST | `/board/api/apps/{id}/test?mode=probe\|submit` | uji akses atau kirim intake uji |
+| GET dan POST | `/board/api/users` | daftar dan tambah pengguna; butuh admin |
+| PATCH dan DELETE | `/board/api/users/{id}` | ubah atau hapus pengguna |
+| POST | `/board/api/users/{id}/password` | atur ulang kata sandi pengguna |
+| GET | `/api/healthz` | cek kesehatan |
+| GET | `/widget.js` | skrip widget yang bisa ditanam |
+
+## Tech stack
+
+| Lapisan | Teknologi | Keterangan |
+| --- | --- | --- |
+| Backend | FastAPI, Python 3.12, uv | API laporan, papan, registry, dan auth |
+| Database lokal | SQLite | registry aplikasi, hash API key, dan pengguna |
+| Integrasi | Plane API v1 (Plane 1.4 Community) | Intake item dan upload lampiran |
+| Frontend | React, Vite, Tailwind, shadcn | formulir, papan triage, dan halaman admin |
+| Auth | JWT Bearer | token di `localStorage` dengan masa berlaku |
+| Deployment | Docker dan Docker Compose | satu kontainer di jaringan Plane |
+
+## Menjalankan
+
+```bash
+cp .env.example .env
+# isi PLANE_API_KEY dan BOARD_PASSWORD
+
+uv sync
+cd web && npm install && npm run build && cd ..
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Frontend mode pengembangan dengan proxy API berjalan di `http://localhost:5180` lewat `cd web && npm run dev`.
+
+Tes dijalankan dengan `uv run pytest -q`.
+
+Konfigurasi penting di `.env`:
+
+- `PLANE_API_KEY`: token akun Plane yang menjadi anggota semua proyek terdaftar. Jangan pernah dikirim ke browser.
+- `PLANE_BASE_URL`, `PLANE_WORKSPACE`: alamat dan workspace Plane.
+- `FEEDBACK_DB_PATH`: lokasi SQLite yang harus persisten.
+- `BOARD_USER`, `BOARD_PASSWORD`: admin pertama.
+- `JWT_SECRET`, `ACCESS_TOKEN_EXPIRE_MINUTES`: penandatanganan dan masa berlaku token.
+- `APPS`: data awal registry aplikasi.
+
+## Deployment
+
+Kontainer harus berbagi jaringan Docker dengan Plane agar upload lampiran bisa menjangkau storage Plane melalui presigned URL.
+
+```bash
+docker compose up -d --build
+```
+
+Portal mendengarkan di `127.0.0.1:8011`. Pasang di belakang nginx dengan `nginx.conf.example`, dan pastikan `client_max_body_size` di atas batas unggah 5 MB karena base64 menambah ukuran sekitar 33%.
+
+Auto-deploy berjalan saat ada push ke `main` lewat self-hosted runner berlabel `feedback-prod`. Workflow memulai `feedback-portal-deploy.service` yang menjalankan `deploy/deploy.sh`. Skrip menolak deploy jika ada perubahan lokal yang ter-track, mencadangkan volume SQLite, melakukan fast-forward, membangun ulang kontainer, lalu memeriksa `/api/healthz`.
+
+## Catatan teknis
+
+- Plane 1.4 tidak punya URL intake per item. Tautan "Open in Plane" mengarah ke halaman intake proyek. `PLANE_ITEM_URL_TEMPLATE` dibiarkan kosong kecuali versi Plane berikutnya menyediakan URL item.
+- Jika Plane mati, pengiriman mengembalikan 502. Tidak ada antrean lokal karena Plane adalah satu-satunya penyimpanan.
+- Jika upload gagal tetapi item intake muncul, hostname storage pada presigned URL Plane tidak terjangkau dari kontainer. Laporan tetap ada dan pengguna melihat peringatan.
+- Aplikasi yang token Plane-nya tidak bisa melihat proyek akan muncul di banner peringatan papan.
+- Tidak ada email konfirmasi ke pelapor, riwayat lokal, backfill, atau sinkronisasi dua arah.
+- Saat memindahkan dari `reports-service`, jalankan keduanya selama cutover, arahkan nginx ke kontainer baru, uji setiap aplikasi, lalu hentikan stack lama. Laporan lama tidak di-backfill ke Plane kecuali dibuat skrip khusus.
+- Jika aplikasi masih memuat `/widget.js` lama dari domain ini, ubah ke `/?app=<key>` atau arahkan proxy ke `POST /api/reports` sebelum cutover.
