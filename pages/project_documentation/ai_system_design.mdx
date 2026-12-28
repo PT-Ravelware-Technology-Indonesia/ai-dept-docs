@@ -1,0 +1,169 @@
+---
+title: AI System Design
+---
+
+|               |                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/ai-system-design">https://github.com/PT-Ravelware-Technology-Indonesia/ai-system-design</Link> |
+| **Author**    | Mochamad Arya El Rumy                                                                                                                                     |
+| **Kategori**  | Design system dan standar antarmuka operasional                                                                                                           |
+
+## Ringkasan
+
+AI System Design adalah spesifikasi dan kode acuan untuk gaya antarmuka "dense operations UI" yang dipakai aplikasi pemantauan Ravelware. Isinya tiga bagian:
+
+- `design.md`: spesifikasi lengkap token, tipografi, jarak, elevasi, gerak, dan konvensi komponen.
+- `starter/`: kode kanonis berisi token, konfigurasi shadcn, dan primitive yang siap disalin.
+- `scripts/check-ui.sh`: gerbang pemeriksaan aturan design system untuk aplikasi mana pun.
+
+Tujuannya agar aplikasi seperti Edge PPE Monitoring, GLB Optimizer, dan Pipe Counting punya tampilan dan perilaku yang sama tanpa harus menulis ulang komponen.
+
+## Konteks bisnis
+
+Banyak aplikasi AI department dibangun terpisah oleh orang dan sesi yang berbeda. Tanpa acuan bersama, token warna, ukuran teks, dan komponen bisa menyimpang, lalu biaya perawatan naik.
+
+AI System Design menjawab masalah itu dengan kontrak kerja untuk agent dan pengembang:
+
+- Satu sumber kebenaran untuk token dan primitive.
+- Gaya dashboard operasional yang padat, tenang, dan cepat dibaca.
+- Gerbang otomatis yang menangkap pelanggaran umum sebelum selesai.
+- Daftar aplikasi acuan yang jelas: mana yang kanonis, mana yang menyimpang.
+
+## Prinsip visual
+
+Gaya yang dituju adalah dashboard operasional real-time, bukan situs pemasaran. Prinsip utamanya:
+
+- Permukaan tenang, sinyal jelas. Shell memakai abu-abu netral berkontras rendah; warna dipakai untuk status: biru untuk aktif, hijau untuk sehat, kuning untuk perhatian, merah untuk kritis.
+- Padat secara bawaan. Sebagian besar teks 13 hingga 14 piksel. Angka memakai monospace tabular agar sejajar.
+- Fisik tetapi tenang. Tombol sedikit menekan saat ditekan, batang grafik naik dengan easing halus, header dan dropdown melayang di atas latar transparan.
+- Mode gelap sebagai kelas utama. Aplikasi memakai mode gelap secara bawaan dan menyimpan pilihan lewat kelas `.dark` di elemen `html`.
+
+Status hampir selalu ditampilkan sebagai tint, bukan isian penuh:
+
+```
+bg-{tone}/15  border border-{tone}/30  text-{tone}
+```
+
+Contohnya `bg-success/15 border-success/30 text-success`, `bg-warning/15`, `bg-destructive/10`, dan `bg-primary/10`.
+
+## Isi spesifikasi
+
+### Token warna
+
+Semua warna ditulis dalam OKLCH di `:root` (terang) dan `.dark` (gelap) pada `src/index.css`, lalu dipetakan ke Tailwind lewat `@theme inline`. Token semantiknya mencakup `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `success`, `warning`, `border`, `input`, `ring`, `sidebar`, dan lima seri grafik.
+
+Batas field tidak boleh hilang. `--input` selalu aliasing ke `--border` di kedua tema, sehingga setiap input, textarea, dan combobox punya garis yang terlihat tanpa fokus.
+
+### Tipografi
+
+- Sans: Inter. Mono: tumpukan monospace sistem.
+- Bobot: 400 untuk isi, 500 untuk label dan tombol, 600 untuk judul dan KPI.
+- Skala khusus: `text-2xs` 13 piksel untuk metadata dan tabel, `text-xs` 14 piksel untuk teks UI, `text-sm` untuk isi kartu, `text-base` untuk judul kartu.
+- Label dan metadata memakai `font-mono uppercase tracking-wider text-muted-foreground`.
+- Semua angka, ID, waktu, dan jumlah memakai `font-mono tabular-nums`.
+
+### Jarak, radius, dan elevasi
+
+- `--spacing: 0.24rem`, sehingga UI sedikit lebih rapat dari bawaan Tailwind.
+- Radius dasar 8 piksel. Kartu biasanya memakai `apple-card rounded-lg`.
+- Halaman memakai `min-h-[100dvh] flex flex-col`, sidebar `w-16rem` yang bisa menciut, header lengket 61 piksel, dan isi `p-6 max-w-7xl mx-auto space-y-6`.
+- Bayangan tipis dan bernada navy di mode terang, hitam di mode gelap. Jangan memakai bayangan tebal.
+
+### Utilitas khas
+
+- `apple-card`: latar kartu, border, dan bayangan kecil.
+- `apple-blur`: backdrop blur 12 piksel untuk header lengket dan overlay.
+- `apple-press`: tombol menekan ke skala 0.96 saat aktif.
+- `bar-rise`: animasi batang grafik 700 ms dengan stagger.
+
+Media query `prefers-reduced-motion` mematikan semua animasi dan skala tekan. Pertahankan blok ini.
+
+### Gerak
+
+| Interaksi | Durasi dan easing |
+| --- | --- |
+| Tekan tombol dan ikon | transform 150 ms ease-out, skala 0.96 |
+| Transisi warna hover | `transition-colors` bawaan Tailwind |
+| Ciutkan sidebar | `transition-[width] duration-200` |
+| Dropdown dan panel notifikasi | `animate-in fade-in-50 zoom-in-95 duration-150` |
+| Toast | `animate-in slide-in-from-top-2 duration-200` |
+| Angka KPI | 800 ms cubic ease-out lewat `requestAnimationFrame` |
+| Batang grafik | 700 ms `cubic-bezier(0.22, 1, 0.36, 1)`, stagger 15 ms dibatasi 220 ms |
+
+Animasi JavaScript juga harus menghormati `prefers-reduced-motion`, misalnya komponen `AnimatedNumber` langsung melompat ke nilai akhir.
+
+## Komponen dan keputusan pakai
+
+Semua komponen ada di `starter/src/components/ui` dan memakai shadcn `radix-nova` dengan `data-slot` dan `cn`. Komposisikan primitive, jangan menulis ulang.
+
+| Kebutuhan | Pakai | Jangan pakai |
+| --- | --- | --- |
+| Tombol atau aksi | `Button` | `<button>` mentah |
+| Field teks atau angka | `Input` dan `Label` | `<input>` mentah |
+| Modal atau konfirmasi | `Dialog` | portal atau overlay buatan sendiri |
+| Dropdown atau tanggal | `Select`, `Popover`, `Calendar` | `<select>` native atau menu kustom |
+| Tabel data | `Table` | `<table>` mentah |
+| Tab | `Tabs` | tombol state manual |
+| Sakelar | `Switch` | div bergaya |
+| Panel gulir | `ScrollArea` | div overflow kustom |
+| Navigasi | primitive `Sidebar` | shell navigasi buatan sendiri |
+| Status atau jumlah | `Badge` | span bergaya |
+| Blok konten | `Card` dengan `apple-card` | panel kustom |
+| Petunjuk | `Tooltip` | popover kustom |
+
+Primitive bawaan starter meliputi `badge`, `button`, `calendar`, `card`, `dialog`, `input`, `label`, `popover`, `scroll-area`, `select`, `sidebar`, `switch`, `table`, `tabs`, dan `tooltip`.
+
+## Cara memakai
+
+Kontrak agent di `AGENTS.md` dan `design.md` menetapkan urutan kerja:
+
+1. Baca `design.md` sebagai spesifikasi dan `starter/` sebagai kode acuan.
+2. Salin file starter ke aplikasi baru: `components.json`, `index.html`, `src/index.css`, `src/lib/utils.ts`, dan `src/components/ui/*`.
+3. Susun layar dari primitive di `src/components/ui`. Jangan menulis tombol, input, select, tabel, dialog, menu, atau toast mentah.
+4. Jika primitive belum ada, tambahkan dengan `pnpm dlx shadcn@latest add <name>` dan pertahankan `data-slot`.
+5. Jalankan `bash scripts/check-ui.sh <app-frontend-dir>` sebelum selesai.
+
+Konfigurasi `components.json` tidak boleh diubah: `style` harus `radix-nova`, `baseColor` `neutral`, `iconLibrary` `lucide`, dan `cssVariables` `true`. Tailwind v4 bersifat CSS-first, jadi jangan membuat `tailwind.config.*`; ubah `src/index.css`.
+
+## Gerbang pemeriksaan UI
+
+Skrip `scripts/check-ui.sh` menangkap pelanggaran yang paling sering terjadi:
+
+- `components.json` hilang atau bukan `radix-nova`.
+- Ada file `tailwind.config.*`.
+- `src/index.css` tidak memetakan `--input` ke `--border`.
+- Ada `<button>` atau `<input>` mentah di kode aplikasi di luar `components/ui`.
+- Ada hex hardcoded di luar palet login dan hero.
+- Ada pustaka ikon atau motion kedua seperti `react-icons` atau `framer-motion`.
+
+Pemeriksaan ini berbasis grep. Jika suatu saat tidak lagi menangkap penyimpangan, baru pertimbangkan linter khusus.
+
+## Kanonis dan menyimpang
+
+- `starter/`: kanonis. Salin ini, dan menang jika ada perbedaan.
+- `edge-ppe-monitoring`: acuan terdekat, tetapi masih punya beberapa kontrol mentah dan hex brand.
+- `classroom-audio-insights`: berbagi token, tetapi primitive-nya lebih lama. Jangan salin `components/ui`-nya.
+- `site-monitoring`: gaya lama. Jangan dipakai sebagai acuan.
+
+## Tech stack
+
+| Bagian | Teknologi | Keterangan |
+| --- | --- | --- |
+| Dasar | React 19, Vite 8, TypeScript | aplikasi acuan dan aplikasi tujuan |
+| Styling | Tailwind CSS v4 CSS-first | token di `src/index.css`, tanpa file config |
+| Komponen | shadcn `radix-nova`, `baseColor: neutral` | primitive di `src/components/ui` |
+| Ikon | `lucide-react` | satu pustaka ikon saja |
+| Gerak | CSS dan `tw-animate-css` | satu pendekatan gerak saja |
+| Font | Inter | dimuat dari Google Fonts |
+| Bahasa | i18next | dukungan Indonesia dan Inggris |
+| Gerbang | `check-ui.sh` | pemeriksaan berbasis grep |
+
+## Catatan teknis
+
+- Status memakai tint, bukan isian solid. `success` dan `warning` tidak punya token `-foreground` di mode terang; selalu pasangkan dengan `text-{tone}`.
+- Titik status adalah `size-2 rounded-full` dengan glow, misalnya `bg-success shadow-[0_0_8px_var(--success)]`.
+- Tombol ikon, toggle, dan aksi utama memakai `apple-press`; kartu konten memakai `apple-card rounded-lg`.
+- Batang grafik memakai `bar-rise` dengan `animationDelay` bertingkat.
+- Mode gelap aktif secara bawaan lewat `class="dark"` di `index.html` dan disimpan saat pengguna mengganti tema.
+- Satu pustaka ikon dan satu pendekatan gerak. Menambah pustaka kedua dianggap pelanggaran.
+- Hex hanya boleh muncul di palet login dan hero. Di luar itu, gunakan token semantik.

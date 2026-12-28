@@ -1,0 +1,173 @@
+---
+title: GLB Optimizer
+---
+
+|               |                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/glb-optimizer">https://github.com/PT-Ravelware-Technology-Indonesia/glb-optimizer</Link> |
+| **Author**    | Mochamad Arya El Rumy                                                                                                                               |
+| **Kategori**  | Optimasi aset 3D untuk web                                                                                                                          |
+
+## Ringkasan
+
+GLB Optimizer adalah aplikasi web untuk tim 3D. Pengguna mengunggah berkas `.glb`, aplikasi mengompresnya dengan `gltfpack@1.3.0` yang dipin, lalu menampilkan perbandingan statistik dan viewer sebelum-sesudah.
+
+Pipeline optimasinya sengaja dibuat tetap dan deterministik. Input yang sama dengan versi dan flag yang sama selalu menghasilkan output yang identik byte demi byte. Kompresi memakai meshopt (`-cc`) tanpa penyederhanaan mesh, sehingga jumlah segitiga tidak berkurang.
+
+Kemampuan utamanya:
+
+- unggah `.glb` dan unduh hasil optimasi
+- perbandingan ukuran, jumlah segitiga, dan jumlah vertex
+- viewer three.js yang memuat file asli lalu hasil optimasi secara berurutan
+- pengukuran waktu muat dan informasi perangkat keras viewer
+- riwayat job dan hapus job
+- login satu akun dan sesi cookie
+- laporan bug atau permintaan fitur ke Ravelware Feedback Portal
+
+## Konteks bisnis
+
+Aset 3D untuk web sering terlalu besar untuk dimuat cepat di browser. Kompresi manual dengan flag acak sulit diulang dan berisiko mengubah geometri.
+
+GLB Optimizer menjawab kebutuhan tersebut dengan beberapa aturan:
+
+- Hasil konsisten. Versi `gltfpack` dipin dan urutan flag tetap.
+- Geometri aman. Tidak ada penyederhanaan segitiga; hanya kompresi.
+- Bisa dibandingkan. Setiap job menyimpan file asli dan hasil optimasi.
+- Bisa diaudit. Laporan menyimpan flag, jumlah pass, dan peringatan gltfpack.
+
+## Arsitektur
+
+Aplikasi terdiri atas backend FastAPI dan frontend React di repositori yang sama.
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `flowchart TD
+    UI["Frontend React<br/>upload, riwayat, comparison viewer"] -->|"REST /api"| API["FastAPI :8002<br/>auth, optimize, feedback, jobs"]
+    API --> AUTH["Auth<br/>sesi cookie HMAC"]
+    API --> SVC["gltfpack service<br/>validasi, precision ladder, statistik GLB"]
+    SVC --> GP["gltfpack@1.3.0<br/>PATH atau npx"]
+    SVC --> FS[("data/jobs/&lt;uuid&gt;/<br/>original.glb, optimized.glb, report.json")]
+    SVC --> DEL[("data/deletions.log")]
+    API -->|"X-App-Key"| FP["Ravelware Feedback Portal"]
+    API -->|"file statis"| PUB["public/<br/>hasil build frontend"]`
+    }
+/>
+
+Backend mengikuti struktur berlapis yang sama dengan Edge PPE Monitoring:
+
+- `app/main.py`: aplikasi FastAPI dan pemasangan router.
+- `app/core/settings.py` dan `app/core/security.py`: konfigurasi, token, dan cookie sesi.
+- `app/router/`: router auth, optimize, dan feedback.
+- `app/schema/`: skema Pydantic untuk request dan laporan.
+- `app/services/gltfpack_service.py`: validasi unggahan, pemanggilan gltfpack, statistik GLB, dan manajemen job.
+
+Frontend berada di `frontend/` dengan React 19, Vite 8, TypeScript, Tailwind v4, dan shadcn `radix-nova`. Hasil build disalin ke `public/` dan disajikan oleh backend dengan fallback SPA.
+
+Penyimpanan tidak memakai database. Setiap job disimpan di `data/jobs/<uuid>/` berisi `original.glb`, `optimized.glb`, dan `report.json`. Kedua file disimpan agar halaman perbandingan bisa memuat keduanya.
+
+## Pipeline optimasi
+
+Optimasinya adalah `gltfpack -cc` dengan meshopt dan tanpa `-si`. Jika gltfpack melaporkan `significant error`, pipeline naik ke pass berikutnya:
+
+1. `-cc` dengan kuantisasi bawaan.
+2. `-cc -vp 16 -vt 16` jika peringatan error muncul.
+3. `-cc -vpf -vtf` dengan presisi float jika peringatan masih muncul.
+
+Flag, jumlah pass, dan peringatan terakhir disimpan di laporan. Urutan pass ini tidak boleh diubah tanpa alasan jelas, dan `-si` tidak boleh ditambahkan karena akan mengurangi segitiga.
+
+Statistik GLB dihitung dengan aturan khusus:
+
+- Segitiga dihitung di level scene, termasuk node yang di-instance.
+- Vertex dihitung dari accessor `POSITION` unik (data vertex yang tersimpan), bukan penjumlahan per primitive. Accessor yang dipakai bersama akan menggelembungkan angka jika dijumlahkan per primitive.
+
+## Fitur utama
+
+### 1. Unggah dan optimasi
+
+Pengguna mengunggah satu berkas `.glb`. Nama file divalidasi, ukuran dibatasi oleh pengaturan `.env`, dan proses berjalan di threadpool agar tidak memblokir event loop. Hasil optimasi memakai `EXT_meshopt_compression`, sehingga viewer web butuh decoder meshopt seperti `MeshoptDecoder` dari three.js.
+
+### 2. Riwayat job
+
+Endpoint daftar job mengembalikan laporan terbaru. Setiap job bisa dilihat detailnya, diunduh hasil atau file aslinya, dan dihapus. Penghapusan membuang folder job dan menambahkan catatan ke `data/deletions.log`.
+
+### 3. Viewer perbandingan
+
+Halaman perbandingan memuat file asli lalu hasil optimasi secara berurutan dengan cache di-bypass dan DPR 1×. Viewer menampilkan waktu muat masing-masing file, yaitu total `fetch`, `parse`, dan setup. Tidak ada pengukuran FPS.
+
+Viewer juga membaca informasi perangkat keras seperti GPU dan renderer WebGL, jumlah thread CPU, device memory, platform, ukuran layar, dan DPR, lalu menampilkannya di kartu terpisah. Metrik optimasi ada di bagian yang bisa dibuka-tutup dan tertutup secara bawaan.
+
+### 4. Autentikasi
+
+Aplikasi memakai satu akun dari `.env`: `AUTH_USERNAME`, `AUTH_PASSWORD`, dan `SECRET_KEY`. Login membuat cookie sesi HttpOnly bertanda tangan HMAC dengan SameSite=Lax. Semua endpoint optimizer mewajibkan sesi. Jika deployment di belakang HTTPS, aktifkan `SESSION_COOKIE_SECURE=true`.
+
+### 5. Laporan bug dan fitur
+
+Ikon di bilah atas membuka drawer laporan berisi jenis laporan (bug atau fitur), dampak, judul, deskripsi, langkah reproduksi opsional, ekspektasi, hasil aktual, dan lampiran maksimal 5 file berukuran 5 MB. Backend menambahkan field milik server seperti versi aplikasi dan pelapor dari sesi, lalu mengirim ke Feedback Portal dengan header `X-App-Key` dari `FEEDBACK_API_KEY`.
+
+Kunci portal tidak boleh masuk ke kode frontend, log, atau respons. Jika portal mengembalikan status non-2xx, backend membalas 502 dengan pesan aman. Respons 4xx tidak dicoba ulang, dan 401 dari portal tidak boleh membuat pengguna lokal keluar.
+
+## API
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| POST | `/api/auth/login` | login dengan JSON `{username, password}` dan memasang cookie sesi |
+| POST | `/api/auth/logout` | menghapus cookie sesi |
+| GET | `/api/auth/me` | nama pengguna aktif |
+| POST | `/api/optimize` | unggah field `file` berisi `.glb`, mengembalikan laporan |
+| GET | `/api/jobs?limit=25` | daftar laporan terbaru |
+| GET | `/api/jobs/{id}` | satu laporan job |
+| GET | `/api/jobs/{id}/download` | unduh hasil optimasi |
+| GET | `/api/jobs/{id}/original` | unduh file asli untuk perbandingan |
+| POST | `/api/feedback` | teruskan laporan bug atau fitur ke Feedback Portal |
+| DELETE | `/api/jobs/{id}` | hapus file job dan catat ke `data/deletions.log` |
+| GET | `/health` | cek kesehatan tanpa autentikasi |
+
+Semua endpoint `/api/*` optimizer memerlukan cookie sesi dari login.
+
+## Tech stack
+
+| Lapisan | Teknologi | Keterangan |
+| --- | --- | --- |
+| Backend | FastAPI, Python 3.11, uv | API, auth sesi, dan penyajian frontend statis |
+| Optimasi | gltfpack@1.3.0 | kompresi meshopt dengan precision ladder |
+| Frontend | React 19, Vite 8, TypeScript, Tailwind v4, shadcn radix-nova | antarmuka unggah, riwayat, dan perbandingan |
+| Viewer 3D | three.js (`GLTFLoader`, `OrbitControls`, `MeshoptDecoder`) | pemuatan berurutan dan pengukuran waktu muat |
+| UI acuan | ai-system-design | token dan primitive design system |
+| Kualitas | Ruff, unittest, oxlint | format, tes backend, dan lint frontend |
+
+## Menjalankan
+
+Prasyarat: Python 3.11 (`uv`), Node 24 dan `pnpm`, serta `gltfpack@1.3.0` di `PATH` atau `npx` tersedia.
+
+```bash
+cp .env.example .env
+uv sync
+pnpm --prefix frontend install
+make fe-build      # build frontend ke public/
+make dev           # http://localhost:8002
+```
+
+Mode pengembangan frontend memakai proxy `/api` dan `/health` ke port 8002:
+
+```bash
+make dev
+make fe-dev        # http://localhost:5173
+```
+
+Perintah lain:
+
+- `make test`: unit test layanan dengan `unittest`.
+- `make format`: `ruff format` dan `ruff check --fix`.
+- `make fe-lint`: oxlint.
+
+## Catatan teknis
+
+- Versi gltfpack dipin di `GLTF_PACK_CMD` dan `GLTF_PACK_FALLBACK_CMD`. Jangan menambah flag tanpa mengukur dampaknya.
+- Jangan pernah menambahkan `-si` ke `PRECISION_PASSES`; segitiga harus tetap utuh.
+- Output meshopt butuh decoder `EXT_meshopt_compression` di viewer web. Teks ini juga ditampilkan di laporan pengguna.
+- Viewer selalu memanggil `loader.setMeshoptDecoder(MeshoptDecoder)` karena file asli juga bisa sudah terkompresi meshopt.
+- Job lama tanpa `original.glb` mengembalikan 404 pada endpoint original.
+- Disk yang dipakai kira-kira sebesar file asli ditambah hasil optimasi untuk setiap job.
+- Kunci Feedback Portal hanya ada di `.env` backend. Router feedback membangun field milik server dan tidak pernah mengirim kunci ke klien.
+- Sebelum mengubah UI, jalankan `bash ../ai-system-design/scripts/check-ui.sh frontend`.

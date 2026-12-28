@@ -417,6 +417,18 @@ const config: ZudokuConfig = {
         "label": "Edge PPE Monitoring",
         "icon": "hard-hat"
       },
+      {
+        "type": "doc",
+        "file": "project_documentation/glb_optimizer",
+        "label": "GLB Optimizer",
+        "icon": "package"
+      },
+      {
+        "type": "doc",
+        "file": "project_documentation/ai_system_design",
+        "label": "AI System Design",
+        "icon": "palette"
+      },
     ],
     },
     ],
