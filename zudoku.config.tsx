@@ -447,6 +447,12 @@ const config: ZudokuConfig = {
         "label": "Pipe Counter",
         "icon": "circle-dot"
       },
+      {
+        "type": "doc",
+        "file": "project_documentation/classroom_audio_insights",
+        "label": "Classroom Audio Insights",
+        "icon": "mic"
+      },
     ],
     },
     ],

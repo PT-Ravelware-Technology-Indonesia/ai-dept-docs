@@ -1,0 +1,135 @@
+---
+title: Classroom Audio Insights
+---
+
+|        |      |
+|--------|------|
+| **Link Repo** | <Link to="https://github.com/PT-Ravelware-Technology-Indonesia/classroom-audio-insights">classroom-audio-insights</Link> |
+| **Author** | Abdurrahman Al Adalah |
+
+## Ringkasan
+
+Classroom Audio Insights mengubah rekaman kelas menjadi transkrip dan ringkasan perkembangan belajar. Fokusnya kelas bahasa Inggris untuk anak, dengan ucapan campuran Inggris dan Indonesia.
+
+Kemampuan utamanya:
+
+- transkripsi dari file rekaman atau langsung dari mikrofon
+- pemisahan pembicara
+- ringkasan 7 parameter kelas dengan kutipan bukti yang bisa diputar ulang
+- riwayat rekaman per akun
+- API untuk aplikasi lain
+
+## Konteks bisnis
+
+Targetnya tempat les. Satu progress advisor bisa memegang ratusan murid, sehingga penilaian manual memakan banyak waktu. Sistem ini menyiapkan bahan penilaian setelah sesi selesai, lalu guru yang memutuskan.
+
+Guru merekam dengan HP pada momen tertentu, misalnya saat murid presentasi. Aplikasi klien mengirim audionya ke API kita. Video, bila ada, disimpan di backend klien.
+
+## Arsitektur
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `flowchart LR
+    U[Web app React] -->|HTTPS dan WebSocket| A[API FastAPI]
+    K[Backend aplikasi klien] -->|X-API-Key| A
+    A -->|audio| S[STT: ElevenLabs Scribe]
+    S -.->|cadangan| D[Deepgram lalu Speechmatics]
+    A -->|transkrip dan catatan guru| L[LLM: Gemini]
+    A --> DB[(SQLite dan file audio)]
+        `
+    }
+/>
+
+Satu layanan FastAPI melayani API dan web app React. Di server, layanan ini berjalan dengan Docker di belakang gateway nginx pada subpath `/classroom/`.
+
+| Bagian | Tugas |
+|---|---|
+| Router | Menerima upload, WebSocket live, permintaan ringkasan, riwayat, dan login |
+| Transcription service | Mengirim audio ke STT dan pindah ke cadangan saat gagal |
+| Live service | Menyimpan audio sesi ke disk dan menampilkan teks sementara |
+| Summary service | Menyusun prompt, memanggil LLM, lalu memverifikasi kutipan bukti |
+| History service | Menyimpan transkrip, ringkasan, dan audio per akun |
+
+## Alur proses
+
+### Upload file
+
+Pertama, pengguna atau aplikasi klien mengirim file audio atau video. Kedua, server mentranskripsinya dan memisahkan pembicara. Terakhir, hasilnya disimpan dan bisa diringkas. File yang sama diambil dari simpanan tanpa biaya STT lagi.
+
+### Rekaman live
+
+<Mermaid
+    config={{look: "handDrawn"}}
+    chart={
+        `sequenceDiagram
+    Klien->>+Server: WebSocket /ws/live, kirim PCM
+    Server-->>Klien: teks sementara
+    Klien->>Server: stop
+    Server->>Server: transkrip ulang seluruh rekaman
+    Server-->>-Klien: hasil akhir
+        `
+    }
+/>
+
+Teks selama merekam hanya untuk tampilan. Hasil resmi berasal dari transkrip ulang seluruh rekaman setelah stop, lengkap dengan label pembicara.
+
+Audio ditulis ke disk selama merekam. Bila koneksi putus, klien yang memakai `reconnect=1` bisa menyambung lagi dalam 60 detik. Satu sesi paling lama 180 menit.
+
+### Ringkasan
+
+Server mengirim transkrip, materi target, dan catatan guru ke LLM. Transkrip panjang diringkas per bagian, lalu digabung tanpa memanggil LLM lagi.
+
+| Parameter | Sumber penilaian |
+|---|---|
+| Target Language | Transkrip |
+| Spoken English | Transkrip |
+| Participation | Transkrip |
+| Confidence | Transkrip |
+| Social | Catatan guru |
+| Phonic | Catatan guru |
+| Attendance | Catatan guru |
+
+Empat parameter dari transkrip juga dinilai per label pembicara. Label menandai suara, bukan identitas anak.
+
+## Core logic: bukti yang bisa dicek
+
+Kami tidak langsung mempercayai jawaban LLM. Server memeriksanya dengan aturan berikut:
+
+- setiap kutipan dicari di transkrip, dan yang tidak ketemu ditandai `found: false`
+- waktu kutipan diambil dari transkrip, bukan dari tulisan LLM
+- temuan yang seluruh kutipannya diucapkan guru turun menjadi "tidak cukup bukti"
+- catatan guru menjadi konteks, bukan bukti
+- label pembicara karangan LLM dibuang
+
+## Keputusan teknis
+
+| Keputusan | Alasan |
+|---|---|
+| STT cloud (Scribe), bukan Whisper lokal sebagai bawaan | Pada klip uji, Scribe menangkap sahutan pendek yang tidak muncul di Whisper. Whisper tetap bisa dipilih lewat `.env` bila audio tidak boleh keluar server |
+| Cadangan STT dan LLM | Satu vendor yang gagal tidak menghentikan pemrosesan |
+| Transkrip ulang setelah stop | Label pembicara butuh rekaman utuh, sedangkan teks live belum memilikinya |
+| Social, Phonic, dan Attendance diisi guru | Audio tidak menangkap perilaku tanpa suara, dan STT cenderung membetulkan lafal yang salah |
+| SQLite dengan Alembic | Cukup untuk satu server, dan perubahan skema tetap terlacak |
+
+## Privasi dan keterbatasan
+
+Rekaman berisi suara anak, jadi perlakukan sebagai data sensitif:
+
+- pastikan persetujuan perekaman sudah ada sebelum merekam
+- audio, transkrip, dan catatan guru dikirim ke penyedia AI pihak ketiga
+- audio dan transkrip tersimpan di server sampai dihapus
+- penghapusan lewat API key belum tersedia, jadi hubungi pengelola
+
+Keterbatasan yang perlu diketahui:
+
+- ringkasan bisa keliru, jadi gunakan sebagai bahan bantu, bukan penilaian akhir
+- kelas yang ramai bisa membuat sebagian obrolan tidak masuk transkrip
+- belum ada kuota atau rate limit pada API
+- saat banyak rekaman berjalan bersamaan, hasil akhir bisa terlambat 1 sampai 2 menit
+
+## Deployment
+
+Push ke `master` menjalankan lint, test, dan build frontend. Bila lolos, GitHub Actions memperbarui server dan mengecek `/health`. Bila cek gagal, server kembali ke versi sebelumnya.
+
+Deploy me-restart container, sehingga sesi live yang sedang merekam terputus. Pilih waktu saat tidak ada rekaman berjalan.
